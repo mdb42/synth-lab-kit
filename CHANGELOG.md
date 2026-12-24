@@ -36,6 +36,7 @@ other folder that holds one exits 1 (DC1).
 - `init`: the drafts template states the fields' limits and the aiModels shape; the README template says to declare
   before the first upload of any results file and names `replay.yaml` and its sandbox.
 - The example step's drafts list aiModels in the platform's shape.
+- `check --drafts` given a folder says it wants the text's file (exit 2), not a read error.
 - Docs: usage.md has a section on the platform's rules and what the kit cannot know (the `replay.yaml` schema beyond
   its keys, the intake's criteria, the extensions behind the named kinds, which megabyte); the hand-in from scratch
   declares before the first upload; how-to-help.md has the lease, independence, upload and hand-in facts;
