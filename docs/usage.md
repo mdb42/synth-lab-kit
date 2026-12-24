@@ -78,7 +78,8 @@ the kit for its Python interpreter, installed or named by `synthLab.kitPath`. In
   repository, never in the home folder or a drive's root. Every upload name must stay inside the staged folder
   (ST3), and no file is copied over another. An `extra`'s `from` must stay inside the repository (outside one,
   inside the step's parent folder), reached without links (ST1, ST3). Files that `include` does not match, and any other step's `slk.toml` in
-  a subfolder, are listed as left out. Files over 2 MiB are not copied (SZ1). Without `--out`, each run makes a new
+  a subfolder, are listed as left out. Files over 2 MiB are not copied (SZ1); files over 2,000,000 bytes are copied
+  with a warning (SZ4). Without `--out`, each run makes a new
   folder of its own under the temporary directory (`slk-stage-<step>-<random>`); nothing that exists is deleted, so
   remove old staged folders yourself. `--out` must be outside the step folder.
 - **Which manifest** (always named in an MF0 note): `--manifest FILE` if given; for a folder, its own `slk.toml`; for
@@ -278,8 +279,10 @@ each key winning, so the line can sit at the root of a contributions repository 
 | EX2 | warning | A link (never followed) or an entry that cannot be read: not checked (also on a step folder). |
 | CK1 | note | `check` on a step folder: how many files `stage` would hand in from the folder (those were checked), how many it would add (the lock file from a parent folder, `extra` files) and leave out. The step's own `slk.toml` is in neither count: it is never handed in. A checksum list (`SHA256SUMS`) is counted as left out once it exists, so the counts change after `verify --write`. |
 | MF0 | note | Which `slk.toml` was used, or that none was found. |
-| TY1 | error | A file the platform refuses: archives, programs, PDFs and other binaries, text that is not UTF-8. |
-| SZ1, SZ2, SZ3 | error, error, warning | Over 2 MiB (2,097,152 bytes) a file, 20 MiB in all, more than 60 files. The platform's exact limits are not published; these are the kit's reading of them. |
+| TY1 | error | A file the platform refuses: archives and programs (its words), PDFs and other binaries, text that is not UTF-8. |
+| TY2 | warning | UTF-8 text whose extension is none of the kinds the platform names (text, code, JSON, CSV, YAML, Markdown, notebooks), such as `.dat`: it may be refused by type. If it is, upload a byte-identical `.txt` copy (VF5). The platform's list of extensions is not published; the kit's reading is `ACCEPTED_EXT` in `src/slk/checks.py`. A file with no extension is taken for text. |
+| SZ1, SZ2, SZ3 | error, error, warning | Over 2 MiB (2,097,152 bytes) a file, 20 MiB in all, more than 60 files (one upload request takes at most 60; send the rest in another request while the link works). |
+| SZ4 | warning | Over 2,000,000 bytes a file (or 20,000,000 in all) but within 2 MiB (20 MiB). The platform says "2 MB a file and 20 MB in all" without saying which megabyte: over the binary reading is refused either way (SZ1, SZ2); between the two readings it may be. |
 | LK1 / LK0 / LK2 | error / note / error | The lock file is missing / left out on purpose, with the reason / left out without a reason. On a folder without `slk.toml` (a staged folder), LK1 says to give `--manifest STEP/slk.toml`, since the lock rule is the step's. |
 | ST1 / ST2 | error / note | An `extra` file was not found, or is a link (never followed) / the lock file was added from a parent folder. |
 | ST3 | error | An `extra` file's upload name (`as`) is refused: absolute, holding `..`, a never-hand-in name, `slk.toml`, a refused type, or the name of a file already in the upload. Nothing is copied for it. |

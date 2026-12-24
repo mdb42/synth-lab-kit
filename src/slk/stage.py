@@ -293,14 +293,10 @@ def check_step(step: Path, m: Manifest, repo: Path | None = None) -> list[Findin
     outside = {k: v for k, v in added.items() if k not in names}
     fs = run_checks(step, m, repo=repo or provenance._git_root(step), walked=w, added=outside)
     if added:
-        fs = [f for f in fs if f.rule not in ("EX0", "SZ2", "SZ3")]  # not empty; totals below count the added files
+        # Not empty; the totals below count the added files (a file's own SZ4 has a file, the total's has none).
+        fs = [f for f in fs if f.rule not in ("EX0", "SZ2", "SZ3") and not (f.rule == "SZ4" and f.file is None)]
         every = [*chosen, *outside.values()]
-        total = sum(_size(p) for p in every)
-        if total > checks.MAX_TOTAL:
-            fs.append(Finding(ERROR, "SZ2", f"{total / 2**20:.1f} MiB in all, over the 20 MiB limit"))
-        if len(every) > checks.MAX_FILES:
-            fs.append(Finding("warning", "SZ3", f"{len(every)} files: more than 60, so the upload needs more than "
-                                                "one request"))
+        fs += checks.total_findings(sum(_size(p) for p in every), len(every))
     fs += _extras(step, m, names)[1]
     fs += scaffold.check_placeholders(step)  # README.md and handin-drafts.md, even when not handed in
     if (any(f.rule == "LK1" for f in fs) and m.lock_required
