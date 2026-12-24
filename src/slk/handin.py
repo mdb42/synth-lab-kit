@@ -105,5 +105,5 @@ def _files_check(names: list[str], m: Manifest) -> list[Finding]:
     if not missing:
         return []
     return [Finding(WARNING, "FL1", "the platform's intake checks that code, environment, outputs and a log are all "
-                                    f"present; this hand-in has code but no {'; no '.join(missing)}. (What the "
+                                    f"present; this hand-in has code but lacks {'; '.join(missing)}. (What the "
                                     "intake accepts for each is not published; this is the kit's reading.)")]

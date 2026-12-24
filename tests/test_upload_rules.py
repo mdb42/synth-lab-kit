@@ -100,7 +100,8 @@ class FilesCheck(TmpCase):
         self.assertEqual(f.level, WARNING)
         self.assertIn("environment", f.message)
         self.assertIn("a log", f.message)
-        self.assertNotIn("no outputs", f.message)
+        self.assertNotIn("outputs (", f.message)
+        self.assertNotIn("; outputs;", f.message)
 
     def test_lock_off_with_reason_counts_as_environment(self):
         m = Manifest(lock_required=False, lock_reason="standard library only")
@@ -109,7 +110,7 @@ class FilesCheck(TmpCase):
     def test_declared_outputs_must_be_there(self):
         m = Manifest(outputs=["result.json"], outputs_explicit=True)
         [f] = self.fl1(["run.py", "requirements.txt", "inputs.json", "run.log"], m)
-        self.assertIn("no outputs", f.message)
+        self.assertIn("lacks outputs (a file matching [provenance] outputs)", f.message)
 
     def test_no_code_no_check(self):
         self.assertEqual(self.fl1(["README.md", "inputs.json"]), [])
