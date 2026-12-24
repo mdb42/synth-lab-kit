@@ -15,7 +15,11 @@ Rules:
       .git, node_modules, a cache) is reported once and never entered
   EX2 a link or an unreadable entry: links are never followed, so it was not checked
   TY1 a file the platform refuses (archive, program, PDF or other binary, or not UTF-8 text)
+  TY2 warning: UTF-8 text whose extension is none of the kinds the platform names (text, code, JSON, CSV, YAML,
+      Markdown, notebooks), so it may be refused by type
   SZ1 a file over 2 MiB;  SZ2 over 20 MiB in all;  SZ3 over 60 files (more than one upload request)
+  SZ4 warning: a file over 2,000,000 bytes (or all over 20,000,000) but within 2 MiB (20 MiB): the platform says
+      "2 MB" and "20 MB" without saying which megabyte
   LK1 the lock file is missing (or LK0: left out on purpose, with the manifest's reason)
   PV* provenance, see provenance.py
   IN1 a gap from `slk init`'s templates left in a step's README.md or handin-drafts.md (scaffold.py)
@@ -39,8 +43,13 @@ from slk import config
 from slk.findings import ERROR, NOTE, WARNING, Finding
 from slk.manifest import Manifest
 
+# The upload's stated limits (December 2026): "at most 2 MB a file and 20 MB in all", at most 60 files per request.
+# Which megabyte is not stated: over the binary reading is refused either way (SZ1, SZ2); between the decimal and
+# the binary reading it may be (SZ4).
 MAX_FILE = 2 * 1024 * 1024
 MAX_TOTAL = 20 * 1024 * 1024
+MAX_FILE_DECIMAL = 2_000_000
+MAX_TOTAL_DECIMAL = 20_000_000
 MAX_FILES = 60
 
 NEVER = ["__pycache__", "*.pyc", "*.pyo", ".DS_Store", "Thumbs.db", ".ipynb_checkpoints", ".git", ".venv",
@@ -52,9 +61,20 @@ NEVER_DIRS = ["venv", "node_modules", ".tox", ".mypy_cache", ".pytest_cache", ".
 ENV_MARKERS = ("pyvenv.cfg", "conda-meta")
 # Windows reparse tags that are links (symlink, junction, WSL symlink) or WSL special files: never followed.
 _LINK_TAGS = {0xA000000C, 0xA0000003, 0xA000001D, 0x80000023, 0x80000024, 0x80000025, 0x80000026}
+# Refused: archives and programs (the platform's words), and binaries, which are not UTF-8 text in any case.
 REFUSED_EXT = {".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".exe", ".dll", ".so", ".dylib",
                ".bin", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".npy", ".npz", ".pkl", ".pickle", ".h5",
                ".hdf5", ".traj", ".whl", ".jar", ".class", ".o", ".a", ".msi", ".app", ".docx", ".xlsx"}
+# The kinds the platform accepts, as UTF-8 text: "text, code, JSON, CSV, YAML, Markdown and notebooks (.ipynb)". Its
+# list of extensions is not published; these are the kit's reading of those kinds. A file with no extension (README,
+# LICENSE, Makefile) is taken for text. Any other UTF-8 file gets a warning (TY2), not an error.
+ACCEPTED_EXT = {
+    ".txt", ".text", ".log", ".err", ".out", ".md", ".markdown", ".rst", ".tex", ".bib",              # text
+    ".json", ".jsonl", ".ndjson", ".geojson", ".csv", ".tsv", ".yaml", ".yml", ".ipynb",               # data
+    ".toml", ".cfg", ".ini", ".lock",                                                                  # configuration
+    ".py", ".pyi", ".js", ".mjs", ".ts", ".sh", ".bash", ".r", ".jl", ".m", ".c", ".h", ".cc", ".cpp",  # code
+    ".hpp", ".f", ".f90", ".rs", ".go", ".java", ".sql", ".awk", ".sed",
+}
 
 # Built-in detectors: generic shapes, nothing about any one person. Personal strings come from the user config
 # (config.py) and slk.toml [scan]; this machine's name and the user's name are added at run time.
@@ -227,6 +247,40 @@ def read_text(path: Path) -> str | None:
         return None
 
 
+def type_warning(name: str) -> list[Finding]:
+    """TY2 for a name whose extension is none of the accepted kinds (refused types are TY1's)."""
+    suffix = Path(name).suffix.lower()
+    if not suffix or suffix in ACCEPTED_EXT or suffix in REFUSED_EXT:
+        return []
+    return [Finding(WARNING, "TY2", f"{suffix} is none of the kinds the platform names (text, code, JSON, CSV, YAML, "
+                                    "Markdown, notebooks), so it may be refused by type; if it is, upload a "
+                                    "byte-identical .txt copy (verify recognises it, VF5)", name)]
+
+
+def size_findings(size: int, name: str) -> list[Finding]:
+    """SZ1 over 2 MiB; SZ4 between 2,000,000 bytes and 2 MiB."""
+    if size > MAX_FILE:
+        return [Finding(ERROR, "SZ1", f"{size / 2**20:.1f} MiB, over the 2 MiB limit for one file", name)]
+    if size > MAX_FILE_DECIMAL:
+        return [Finding(WARNING, "SZ4", f"{size:,} bytes: over 2,000,000, so over the platform's \"2 MB a file\" if "
+                                        "that means decimal megabytes (which is not stated)", name)]
+    return []
+
+
+def total_findings(total: int, count: int) -> list[Finding]:
+    """SZ2 over 20 MiB in all, SZ4 between 20,000,000 bytes and 20 MiB, SZ3 over 60 files."""
+    out = []
+    if total > MAX_TOTAL:
+        out.append(Finding(ERROR, "SZ2", f"{total / 2**20:.1f} MiB in all, over the 20 MiB limit"))
+    elif total > MAX_TOTAL_DECIMAL:
+        out.append(Finding(WARNING, "SZ4", f"{total:,} bytes in all: over 20,000,000, so over the platform's \"20 MB in "
+                                           "all\" if that means decimal megabytes (which is not stated)"))
+    if count > MAX_FILES:
+        out.append(Finding(WARNING, "SZ3", f"{count} files: more than the 60 one upload request takes, so send "
+                                           "them in more than one request while the link works"))
+    return out
+
+
 def check_files(folder: Path, walked: Walked | None = None) -> list[Finding]:
     out: list[Finding] = []
     w = walked if walked is not None else walk(folder)
@@ -255,13 +309,10 @@ def check_files(folder: Path, walked: Walked | None = None) -> list[Finding]:
                 out.append(Finding(WARNING, "EX2", f"not checked: unreadable ({why})", rel.as_posix()))
             else:
                 out.append(Finding(ERROR, "TY1", "not UTF-8 text; the platform takes text files only", str(rel)))
-        if size > MAX_FILE:
-            out.append(Finding(ERROR, "SZ1", f"{size / 2**20:.1f} MiB, over the 2 MiB limit for one file", str(rel)))
-    if total > MAX_TOTAL:
-        out.append(Finding(ERROR, "SZ2", f"{total / 2**20:.1f} MiB in all, over the 20 MiB limit"))
-    if len(files) > MAX_FILES:
-        out.append(Finding(WARNING, "SZ3", f"{len(files)} files: more than 60, so the upload needs more than "
-                                           "one request"))
+        else:
+            out += type_warning(rel.as_posix())
+        out += size_findings(size, rel.as_posix())
+    out += total_findings(total, len(files))
     if not files and not w.never and not w.skipped:
         out.append(Finding(ERROR, "EX0", "the folder is empty"))
     return out
@@ -485,8 +536,8 @@ def check_named(files: dict[str, Path], m: Manifest, used: set[int] | None = Non
         except OSError as e:
             out.append(Finding(WARNING, "EX2", f"not checked: unreadable ({_why(e)})", name))
             continue
+        out += size_findings(size, name)
         if size > MAX_FILE:
-            out.append(Finding(ERROR, "SZ1", f"{size / 2**20:.1f} MiB, over the 2 MiB limit for one file", name))
             continue
         text = read_text(p)
         if text is None:
@@ -494,6 +545,7 @@ def check_named(files: dict[str, Path], m: Manifest, used: set[int] | None = Non
             out.append(Finding(WARNING, "EX2", f"not checked: unreadable ({why})", name) if why else
                        Finding(ERROR, "TY1", "not UTF-8 text; the platform takes text files only", name))
             continue
+        out += type_warning(name)
         out += scan_text(text, name, m, used)
         if m.forbidden_keys and seal_active(m) and name.lower().endswith(".json"):
             out += _json_keys(text, name, m.forbidden_keys)

@@ -2,7 +2,7 @@
   "name": "synth-lab-kit",
   "displayName": "Synthesis Lab kit",
   "description": "Editor view over the slk command line for Synthesis Lab contributors: check, stage and verify a step folder before a hand-in.",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "publisher": "synth-lab-kit",
   "author": "The synth-lab-kit contributors",
   "license": "MIT",

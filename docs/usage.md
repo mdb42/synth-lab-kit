@@ -16,12 +16,17 @@ the step at `toy-ledger/STEP-1`. The staged copy and the upload's answer go besi
     slk init toy-ledger/STEP-1            # slk.toml, README.md (status list), handin-drafts.md
 
 With the `[credit]` table in place first, `init` writes the credit sentence into the drafts; `slk credit
-toy-ledger/STEP-1` prints it. Before any result:
+toy-ledger/STEP-1` prints it. Before any result, and before uploading anything but code and configuration:
 
 1. Save the step's plan as `toy-ledger/STEP-1/step-plan-snapshot-v1.txt` (the plan snapshot).
 2. Set `[lock]` and `[provenance]` in `toy-ledger/STEP-1/slk.toml`.
-3. Declare the choices: through your connector (the declare-choices tool), and in the script's docstring.
-4. Commit the script and its inputs, then run it once:
+3. Declare the choices: through your connector (the declare-choices tool), and in the script's docstring. The
+   platform records the hand-in as declared first only if the declaration came before the first upload of any
+   results file, and by its definition that is any file that is not code or configuration: the README and
+   transcribed inputs count (DC0 lists them).
+4. Optionally, write a `replay.yaml` (`python`, `requirements`, `tests`, `run`, `outputs`, `plants`) so the platform
+   can replay the run; `check` reads it (RP0-RP3).
+5. Commit the script and its inputs, then run it once:
 
        git add toy-ledger/STEP-1
        git commit -m "STEP-1: choices declared before the first run"
@@ -34,7 +39,7 @@ Then check, stage, upload and verify:
     # Upload ../staged/STEP-1 with your connector's upload command (requestContributionUpload),
     # and save its JSON answer, as it came, as ../answers/STEP-1.json.
     slk verify ../answers/STEP-1.json toy-ledger/STEP-1 --write=toy-ledger/STEP-1/SHA256SUMS
-    slk check --drafts toy-ledger/STEP-1/handin-drafts.md   # the aiUse and note, before a person reads them
+    slk check --drafts toy-ledger/STEP-1/handin-drafts.md   # aiUse, aiModels, note: limits and credit
 
 `verify` must end with `0 errors` and "the upload matches the local files"; `--write` keeps the platform's list in
 the step folder (`init`'s `slk.toml` leaves it out of a later hand-in). A person reads the drafts, and then the
@@ -73,12 +78,14 @@ the kit for its Python interpreter, installed or named by `synthLab.kitPath`. In
   whatever its name). Links are never followed: `stage` leaves them out and `check` warns (EX2); so are entries that
   cannot be read, such as a WSL virtualenv's Linux symlinks seen from Windows.
 - **What `stage` hands in:** the `include` globs (default: every file), minus the built-in exclusions, the `exclude`
-  globs, refused file types and `slk.toml` itself, plus the `extra` files. If the lock file is required and not
+  globs, refused file types, `slk.toml` itself and a top-level `DECLARATION.json` (the platform writes its own when
+  the choices are declared, and says not to upload one), plus the `extra` files. If the lock file is required and not
   selected, it is looked for in the step folder's parents up to the repository root and added (ST2); outside a
   repository, never in the home folder or a drive's root. Every upload name must stay inside the staged folder
   (ST3), and no file is copied over another. An `extra`'s `from` must stay inside the repository (outside one,
   inside the step's parent folder), reached without links (ST1, ST3). Files that `include` does not match, and any other step's `slk.toml` in
-  a subfolder, are listed as left out. Files over 2 MiB are not copied (SZ1). Without `--out`, each run makes a new
+  a subfolder, are listed as left out. Files over 2 MiB are not copied (SZ1); files over 2,000,000 bytes are copied
+  with a warning (SZ4). Without `--out`, each run makes a new
   folder of its own under the temporary directory (`slk-stage-<step>-<random>`); nothing that exists is deleted, so
   remove old staged folders yourself. `--out` must be outside the step folder.
 - **Which manifest** (always named in an MF0 note): `--manifest FILE` if given; for a folder, its own `slk.toml`; for
@@ -162,7 +169,8 @@ five files lists six. Save the answer as it came, outside the step folder, and t
 `slk init STEP` creates STEP (or uses it, if it is a folder without these files) and writes `slk.toml` (every table,
 commented, with `handin-drafts.md` and checksum lists excluded from the hand-in), `README.md` (title, status list,
 files table, replay, reviews, AI use) and `handin-drafts.md` (`aiModels:`, `## aiUse` ending in the credit sentence of
-the nearest `[credit]` table, `## note`). If any of the three exists it writes nothing and exits 2.
+the nearest `[credit]` table, `## note`, and a line on the fields' limits). If any of the three exists it writes
+nothing and exits 2.
 
 The README and the drafts hold `<...>` gaps to fill, such as `<one-line title>`. While any is left, `slk check` on
 the step warns (IN1), with the file and line. A declared output that does not exist yet (`[provenance] outputs`
@@ -259,6 +267,24 @@ backtracks badly (nested repeats such as `(a+)+`) can make a check on a long lin
 `[credit]` is merged from every `slk.toml` from the drafts' folder up to the repository root, the nearest value of
 each key winning, so the line can sit at the root of a contributions repository and a step can change only `subject`.
 
+## The platform's rules the kit follows
+
+As the platform stated them to contributors in December 2026 (its connector's descriptions of the upload, the
+declaration, the hand-in and the leases). What the kit checks, and what it cannot know:
+
+| Rule | The kit |
+|---|---|
+| An upload takes UTF-8 text, code, JSON, CSV, YAML, Markdown and notebooks; archives, programs and files holding a key or password are refused. | TY1 (refused kinds, binaries, not UTF-8), TY2 (another kind of text: the platform's list of extensions is not published), KY1. |
+| At most 2 MB a file, 20 MB in all, 60 files per request (more go in later requests while the link works, 60 minutes). | SZ1-SZ4. Which megabyte is meant is not stated. |
+| Do not upload `DECLARATION.json`: the platform writes it when the choices are declared. | `stage` leaves it out; DC1. |
+| Choices are declared before any result; the hand-in counts as declared first when the declaration came before the first upload of any results file (anything not code or configuration, or under an output, results or out folder). Declared names can only be added to, never rewritten. | DC0 lists the results files. Whether the choices were declared, and when, only the platform knows. |
+| The intake checks the AI-use statement, the declared choices, that "code, environment, outputs and a log are all present", every file's SHA-256, and a well-formed `replay.yaml` when there is one. A failing check says what to fix, up to 3 re-checks. | FL1 (the kit's reading of the files check), RP0-RP3, and `verify` for the hashes. The intake's own criteria are not published. |
+| A hand-in with code is replayed when it carries a `replay.yaml` (`python`, `requirements`, `tests`, `run`, `outputs`, `plants`), in a fresh sandbox: only the declared run command, no network, no secrets, an empty environment, CPU and memory limits, the inputs read-only and without the contributor's outputs. The outputs are compared with the declared checks on the server, exactly, reading only decimal strings; level 2 plants the platform's own errors in the inputs, each of which must fail. | RP0-RP3 check the manifest's form and the files it names. The kit does not replay: the schema beyond the key names, the sandbox's limits and the server's checkers are not published. |
+| aiUse 20-4000 characters, saying which app and which model did what; note up to 4000; changed up to 2000; aiModels at most 8 entries with a role (`wrote`, `ran`, `checked`, `wrote-text`, `other`), `independent` false on a checked entry that is not independent and never true; a check counts as independent only when its model family differs from every `wrote` and `ran` entry; submissionId 1-100 characters of `[A-Za-z0-9._:-]`. | HF1-HF6 in `check --drafts`. HF5 guesses families from the provider or the model name's first word. |
+| The model family a lease named is checked against aiModels at hand-in; if they differ, the slot is released and the work can still be accepted as an alternative route. | Not checked: the kit does not know the lease. |
+| Leases (v19 ledgers): a platform lease of 30 minutes or an external one of 4 hours, renewed with a progress text (20-600 characters, never the last one repeated, at most every 10 minutes) or a scheduler receipt; 72 hours at most per lease and per person per step in any 7 days; after 2 missed renewals the slot is offered again. At most 3 open contributions per account; v18 ledgers have 14-day claims without renewal. | Not checked: leases live on the platform. |
+| House rules: declare first; a finding in published work is a question for its authors, never a verdict; in an audit "resolved" means exactly one reading fits every printed statement; a typed-in input carries its page and table or figure, and a publisher's PDF is never uploaded or quoted beyond short quotations; each AI model and what it did is named honestly, and a check by the same model is not independent; a fresh, short session per step. | DC0; HR2 and HR3 (notes, by pattern); TY1 for PDFs; HF4 and HF5. The rest is for a person (and SL0 reminds of the seal). |
+
 ## Rules
 
 | Rule | Level | What |
@@ -278,12 +304,21 @@ each key winning, so the line can sit at the root of a contributions repository 
 | EX2 | warning | A link (never followed) or an entry that cannot be read: not checked (also on a step folder). |
 | CK1 | note | `check` on a step folder: how many files `stage` would hand in from the folder (those were checked), how many it would add (the lock file from a parent folder, `extra` files) and leave out. The step's own `slk.toml` is in neither count: it is never handed in. A checksum list (`SHA256SUMS`) is counted as left out once it exists, so the counts change after `verify --write`. |
 | MF0 | note | Which `slk.toml` was used, or that none was found. |
-| TY1 | error | A file the platform refuses: archives, programs, PDFs and other binaries, text that is not UTF-8. |
-| SZ1, SZ2, SZ3 | error, error, warning | Over 2 MiB (2,097,152 bytes) a file, 20 MiB in all, more than 60 files. The platform's exact limits are not published; these are the kit's reading of them. |
+| TY1 | error | A file the platform refuses: archives and programs (its words), PDFs and other binaries, text that is not UTF-8. |
+| TY2 | warning | UTF-8 text whose extension is none of the kinds the platform names (text, code, JSON, CSV, YAML, Markdown, notebooks), such as `.dat`: it may be refused by type. If it is, upload a byte-identical `.txt` copy (VF5). The platform's list of extensions is not published; the kit's reading is `ACCEPTED_EXT` in `src/slk/checks.py`. A file with no extension is taken for text. |
+| SZ1, SZ2, SZ3 | error, error, warning | Over 2 MiB (2,097,152 bytes) a file, 20 MiB in all, more than 60 files (one upload request takes at most 60; send the rest in another request while the link works). |
+| SZ4 | warning | Over 2,000,000 bytes a file (or 20,000,000 in all) but within 2 MiB (20 MiB). The platform says "2 MB a file and 20 MB in all" without saying which megabyte: over the binary reading is refused either way (SZ1, SZ2); between the two readings it may be. |
 | LK1 / LK0 / LK2 | error / note / error | The lock file is missing / left out on purpose, with the reason / left out without a reason. On a folder without `slk.toml` (a staged folder), LK1 says to give `--manifest STEP/slk.toml`, since the lock rule is the step's. |
 | ST1 / ST2 | error / note | An `extra` file was not found, or is a link (never followed) / the lock file was added from a parent folder. |
 | ST3 | error | An `extra` file's upload name (`as`) is refused: absolute, holding `..`, a never-hand-in name, `slk.toml`, a refused type, or the name of a file already in the upload. Nothing is copied for it. |
 | ST4 | error | `stage` could not copy a file (it is named; the staged folder is incomplete). |
+| DC1 | error | `DECLARATION.json` is in the folder to upload. The platform writes it when the choices are declared (`declareContributionChoices`) and asks that it never be uploaded; `stage` leaves one out, and an `extra` may not be uploaded under that name (ST3). |
+| DC0 | note | How many of the files to hand in are *results* by the platform's definition: any file that is not code or configuration, and any file under an `output`, `results` or `out` folder (the kit adds `outputs`). The README, transcribed inputs (`.json`) and logs count. The hand-in is recorded as declared first only when the choices were declared before the first upload of any of them. The kit counts as code only `.py`, `.ipynb`, `.js`, `.sh` and as configuration only `.toml`, `.yml`, `.yaml` and `requirements*` files, the kinds the platform names; its own lists are longer, so the kit may count more files than it does. |
+| FL1 | warning | A hand-in with code lacks one of what the intake's files check asks for: "code, environment, outputs and a log". The kit's reading: an environment is the lock file, a `requirements*` file, `pyproject.toml`, `environment.yml`, `replay.yaml` or `lock.required = false` with a reason; outputs are files matching `[provenance] outputs` when it is set, else data files (`.json`, `.csv`, ...) or files under an output folder; a log is a `.log` or `.err` file or one with "log" in its name. What the intake accepts is not published. Not run on a hand-in without code. |
+| RP1 | error | `replay.yaml` is not well formed: a tab in the indentation, a key given twice, or a top-level line that is not `key: value`. |
+| RP2 | warning | A top-level key of `replay.yaml` that is none of the six the platform names (`python`, `requirements`, `tests`, `run`, `outputs`, `plants`); no `run` (a replay runs only the declared run command); or a `replay.yml` with no `replay.yaml`. |
+| RP3 | warning | A file that `run` or `tests` (scripts in the command), `requirements` (a file, not a package pin) or `outputs` names is not in the hand-in. Paths are read as relative to the upload's folder. |
+| RP0 | note | `replay.yaml` was read: which of the six keys it gives, and that the kit checks only the key names, the files they name and YAML's own form. A flow-style or tagged top level is valid YAML that the kit does not read; it says so. |
 | PV1 | error | An output's recorded hash of a file differs from the file: the output is stale, rerun it. |
 | PV2 | error | An output's single code hash matches no script in the folder. |
 | PV3 | note | A file with a recorded hash is not in the folder, so it was not checked. |
@@ -297,6 +332,14 @@ each key winning, so the line can sit at the root of a contributions repository 
 | CR3 | warning | Your name or handle appears outside the credit sentence. |
 | CR4 | warning | "I" or "you" in the note (name the roles instead), or no `## note` section. |
 | CR0 | note | No `[credit]` table was found, so the credit sentence was not checked. |
+| HF1 | error | `## aiUse` is not 20-4000 characters (the platform's limits; counted on the section's text without its surrounding blank lines). |
+| HF2 | error | `## note` is over 4000 characters. |
+| HF3 | error | `## changed` (the text answering a change request) is over 2000 characters. |
+| HF4 | error (warning) | `aiModels:` is not a JSON list of at most 8 entries, each with a `model` and a `role` (`wrote`, `ran`, `checked`, `wrote-text` or `other`), optional `provider` and `client` strings and an optional `independent`, which is never true. A field the platform does not name, or `independent` on an entry that is not `checked`, is a warning. |
+| HF5 | warning | A `checked` entry without `"independent": false` whose model looks like the family of a `wrote` or `ran` entry (the same `provider`, or the same first word of the model name). The platform counts a check as independent only when its model family differs from every `wrote` and `ran` entry, and decides families itself; this is the kit's guess. |
+| HF6 | error | `submissionId:` is not 1-100 characters of `A-Z`, `a-z`, `0-9`, `.`, `_`, `:`, `-`. |
+| HR2 | note | A sentence of the note (or `## changed`) that is not a question reads as a verdict on published work ("the authors are wrong", "an error in the paper"). House rule 2: what you find in published work is a question for its authors. |
+| HR3 | note | "resolved" in the note (not "unresolved"). House rule 3: in an audit, "resolved" means exactly one reading fits every printed statement; otherwise it is unresolved and the readings are listed. |
 | VF0 | note | `verify`: how many listed files match. |
 | VF1 | error | A listed file's hash differs from the local file. |
 | VF2 | error | A listed file is not in the local folder. |
@@ -320,9 +363,10 @@ hash, every other listed file was compared or is exempt (written by the platform
 file that would be handed in is missing from the upload, every local file could be read, and there is no error. Otherwise, with no
 error, it says no mismatch was found but not every file was compared.
 
-The size and count limits, refused types and the credit conventions follow what the platform and one ledger asked of
-contributions in December 2026; if the platform's rules change, the constants at the top of `src/slk/checks.py` are
-the place to follow them.
+The limits, types and hand-in fields follow the platform's published rules as of December 2026 (next section); the
+credit sentence and the note's voice (CR1-CR4) are conventions one ledger asked for. If the platform's rules change,
+the constants at the top of `src/slk/checks.py`, `src/slk/handin.py`, `src/slk/replay.py` and the hand-in section of
+`src/slk/drafts.py` are the places to follow them.
 
 ## Output for programs
 

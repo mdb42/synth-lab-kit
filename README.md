@@ -3,10 +3,16 @@
 `slk` is a small command-line tool for people who contribute to [Synthesis Lab](https://synth-lab.com) verification
 ledgers. It starts a step folder in the layout that has worked. Before a hand-in it checks the folder on your own
 machine for personal details (home paths, machine names, email addresses, keys), for values a sealed step must not
-reveal, for files the platform refuses, and for outputs whose recorded code or input hashes no longer match the files.
-It then copies exactly what should be uploaded into a clean folder, checks the platform's answer to the upload against
-your files, and checks the hand-in texts (the aiUse credit sentence and the note's wording). The checks run as code, so
-neither you nor your AI assistant has to remember them.
+reveal, for files the platform refuses or would not take (types, sizes, `DECLARATION.json`), for a hand-in that lacks
+what the platform's intake looks for, for a malformed `replay.yaml`, and for outputs whose recorded code or input hashes
+no longer match the files. It then copies exactly what should be uploaded into a clean folder, checks the platform's
+answer to the upload against your files, and checks the hand-in texts (their length limits, the aiModels list, the
+aiUse credit sentence and the note's wording). The checks run as code, so neither you nor your AI assistant has to
+remember them.
+
+The checks follow the platform's published rules for contributors as of December 2026; where a rule is not published
+in full (the exact `replay.yaml` schema, what the intake accepts), the kit says what it assumes. See
+[the platform's rules the kit follows](docs/usage.md#the-platforms-rules-the-kit-follows).
 
 It is for contributors, human or AI-assisted, who work a step in a local folder and hand it in through the
 platform's own upload. It is not an official Synthesis Lab tool, and is not affiliated with or endorsed by Synthesis
@@ -53,7 +59,7 @@ path, from one working folder, is in [docs/usage.md](docs/usage.md#a-hand-in-fro
 |---|---|
 | `slk check FOLDER` | Checks a folder. On a step folder (one with an `slk.toml`), checks the files `stage` would hand in, including those it adds from outside the folder. Exit code 1 if there is an error. |
 | `slk check --text FILE` | Checks one outgoing text (a note, a message, a suggestion; `-` reads standard input) for personal details, keys and the step's sealed patterns. |
-| `slk check --drafts FILE` | Checks hand-in drafts (`## aiUse` and `## note` sections): the credit sentence word for word and last, your name not used elsewhere, no "I" or "you" in the note. Also runs the `--text` checks. |
+| `slk check --drafts FILE` | Checks hand-in drafts (`aiModels:`, `## aiUse`, `## note`, `## changed`): the platform's length limits, the aiModels roles and independence, the submissionId format; the credit sentence word for word and last, your name not used elsewhere, no "I" or "you" in the note; hints for the house rules on verdicts and "resolved". Also runs the `--text` checks. |
 | `slk stage STEP` | Builds the clean upload folder (a new temporary folder each run, or `--out DIR`), lists what it left out and why, and checks it. |
 | `slk verify ANSWER [FOLDER]` | Checks the upload's JSON answer (or a `SHA256SUMS` list) against the local files: changed, missing and rejected files, and local files missing from the upload, are errors; the platform's own files and deliberate renames are notes. `--write` saves the list as `SHA256SUMS`. |
 | `slk init STEP` | Starts a step folder: `slk.toml`, `README.md`, `handin-drafts.md`. Never overwrites. |
@@ -123,8 +129,11 @@ unreadable line of a checksum list (VF8) is quoted, so treat `slk` output as you
 
 ## Status
 
-Alpha (0.3.2). `check`, `stage`, `check --drafts`, `credit` and `config` have been used on real hand-ins since
-December 2026; `verify` and `init` were added in 0.2.0 and `verify` was tried on the lists of earlier real uploads.
+Alpha (0.4.0, unreleased). `check`, `stage`, `check --drafts`, `credit` and `config` have been used on real hand-ins
+since December 2026; `verify` and `init` were added in 0.2.0 and `verify` was tried on the lists of earlier real
+uploads. 0.4.0 brings the checks in line with the platform's rules as of December 2026 (upload types and limits,
+`DECLARATION.json`, results and declared-first, the intake's files check, `replay.yaml`, the hand-in fields); those
+checks are tested on synthetic folders and have not yet met a real hand-in.
 The VS Code extension was added in 0.3.0 and is tested in VS Code (1.90 and the current release) against the real
 command line. `slk replay` and the extension's views of the platform (the ledger, contributions, conversations) are
 planned, not built: see [docs/design.md](docs/design.md).

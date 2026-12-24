@@ -818,3 +818,14 @@ class RecheckFourth(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DraftsGivenAFolder(Base):
+    """check --drafts on a folder says it wants the text's file, not a read error (2026-12-24, found on a real step)."""
+
+    def test_folder_is_a_usage_error(self):
+        d = self.step()
+        code, _, err = self.cli("check", "--drafts", str(d))
+        self.assertEqual(code, 2)
+        self.assertIn("is a folder", err)
+        self.assertNotIn("UTF-8", err)

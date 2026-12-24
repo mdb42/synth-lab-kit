@@ -2,6 +2,47 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 (unreleased)
+
+The checks follow the platform's published rules for contributors as of December 2026 ([docs/evidence.md](docs/evidence.md),
+P1 and on; [docs/usage.md](docs/usage.md#the-platforms-rules-the-kit-follows) lists each rule and what the kit does
+with it). New findings only: no rule changes meaning, and no change to `slk.toml` is needed.
+
+**Behaviour changes a script may notice:** `check --drafts` now fails (exit 1) on hand-in fields the platform would
+refuse, including an `aiModels:` list of plain names, the shape the earlier template and example used: write
+`[{"model": "...", "role": "wrote"}, ...]`. `stage` leaves a top-level `DECLARATION.json` out, and `check` on any
+other folder that holds one exits 1 (DC1).
+
+- Upload kinds and limits: TY2 warns on UTF-8 text of a kind the platform does not name (it may be refused by type;
+  a `.txt` copy is the way round, which `verify` recognises). SZ4 warns between 2,000,000 bytes and 2 MiB a file (and
+  20,000,000 bytes and 20 MiB in all), since the platform's "2 MB" does not say which megabyte; SZ1 and SZ2 are
+  unchanged. SZ3 says to send the rest in another request.
+- `DECLARATION.json`: the platform writes it and asks that it never be uploaded. `stage` leaves it out, an `extra`
+  may not take its name (ST3), and DC1 is an error on any other folder.
+- Results and declared-first: DC0 (note) lists the files to hand in that are results by the platform's definition
+  (anything not code or configuration, the README and inputs included), since the choices must be declared before
+  the first upload of any of them.
+- The intake's files check: FL1 (warning) when a hand-in with code lacks an environment record, outputs or a log, by
+  the kit's reading of "code, environment, outputs and a log".
+- `replay.yaml`: when the hand-in has one, `check` and `stage` read its top level (standard library only) and report a
+  malformed file (RP1), a key that is none of `python`, `requirements`, `tests`, `run`, `outputs`, `plants` or no
+  `run` (RP2), and a script, requirements file or output it names that is not in the hand-in (RP3); RP0 says what
+  was read and what is not checked.
+- `check --drafts`: aiUse 20-4000 characters (HF1), note up to 4000 (HF2), `## changed` up to 2000 (HF3); `aiModels:`
+  as JSON, at most 8 entries with `model` and a `role` of `wrote`, `ran`, `checked`, `wrote-text` or `other`, and
+  `independent` never true (HF4); a checked entry that looks like the family of a writer without
+  `"independent": false` (HF5, a warning); an optional `submissionId:` line's form (HF6). Notes for house rules 2
+  (a verdict on published work that is not a question, HR2) and 3 ("resolved", HR3).
+- `init`: the drafts template states the fields' limits and the aiModels shape; the README template says to declare
+  before the first upload of any results file and names `replay.yaml` and its sandbox.
+- The example step's drafts list aiModels in the platform's shape.
+- `check --drafts` given a folder says it wants the text's file (exit 2), not a read error.
+- Docs: usage.md has a section on the platform's rules and what the kit cannot know (the `replay.yaml` schema beyond
+  its keys, the intake's criteria, the extensions behind the named kinds, which megabyte); the hand-in from scratch
+  declares before the first upload; how-to-help.md has the lease, independence, upload and hand-in facts;
+  platform-suggestions.md asks for the rules a local tool must otherwise assume. The kit, the package and the
+  extension are 0.4.0.
+
 ## 0.3.2 (2026-12-24)
 
 Fixes from two cold starts: newcomers of two model families each made a mock contribution with only the kit's

@@ -223,6 +223,8 @@ def _show(p: Path) -> str:
 def _read(path: str, cmd: str) -> str:
     """A text as UTF-8, from a file or standard input ('-'), whatever the console's code page; a leading byte-order
     mark (Notepad, PowerShell 5's Out-File) is dropped."""
+    if path != "-" and Path(path).is_dir():
+        raise UsageError(f"slk {cmd}: {path} is a folder; give the text's file (for example its handin-drafts.md)")
     try:
         data = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
         return data.decode("utf-8-sig")

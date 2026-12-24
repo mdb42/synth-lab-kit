@@ -1,6 +1,8 @@
-"""Hand-in drafts: the aiUse credit sentence and the note's voice.
+"""Hand-in drafts: the aiUse credit sentence, the note's voice, and the hand-in fields' limits.
 
-A drafts file is Markdown with an "## aiUse" section and a "## note" section (an "aiModels:" line may come first).
+A drafts file is Markdown with an "## aiUse" section and a "## note" section, and a "## changed" section after a
+change request. Before the first section, an "aiModels:" line holds the aiModels list as JSON (it may run over lines)
+and a "submissionId:" line may hold the hand-in's submission id.
 The credit sentence comes from the nearest slk.toml, walking up from the drafts file, that has a [credit] table:
 
     [credit]
@@ -14,10 +16,24 @@ Checks:
   CR3 warning  the contributor's name or handle appears elsewhere in the aiUse or note
   CR4 warning  the note uses "I" or "you" (outside `code`); name the roles instead
   CR0 note     no [credit] table found, so CR1-CR3 were not run
+
+The hand-in's fields, as the platform states its limits (December 2026):
+  HF1 error    aiUse is not 20-4000 characters
+  HF2 error    note is over 4000 characters
+  HF3 error    changed is over 2000 characters
+  HF4 error    aiModels is not a JSON list of at most 8 entries, each {model, role, provider?, client?, independent?}
+               with role one of wrote, ran, checked, wrote-text, other, and independent never true (unknown keys and
+               independent off a checked entry: warnings)
+  HF5 warning  a checked entry whose model looks like the family of a wrote or ran entry, without independent: false
+  HF6 error    submissionId is not 1-100 characters of A-Z, a-z, 0-9, ".", "_", ":", "-"
+House rules, as hints (notes; they never fail a check):
+  HR2 note     a sentence of the note reads as a verdict on published work (house rule 2: a question for its authors)
+  HR3 note     "resolved" in the note (house rule 3: only when exactly one reading fits every printed statement)
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tomllib
@@ -140,7 +156,7 @@ def credit_spans(text: str, credit: Credit) -> dict[int, list[tuple[int, int]]]:
 
 
 def check_drafts(text: str, name: str, credit: Credit) -> list[Finding]:
-    out: list[Finding] = []
+    out: list[Finding] = check_fields(text, name)
     sec = sections(text)
     if "aiuse" not in sec:
         out.append(Finding(ERROR, "CR1", "no '## aiUse' section", name))
@@ -188,4 +204,149 @@ def check_drafts(text: str, name: str, credit: Credit) -> list[Finding]:
             for nm in credit.names:
                 if nm and _named(nm, plain):
                     out.append(Finding(WARNING, "CR3", f"{nm!r} in the note", name, ln + i))
+    return out
+
+
+# ---------------------------------------------------------------- the hand-in's fields and the house rules
+
+AIUSE_MIN, AIUSE_MAX, NOTE_MAX, CHANGED_MAX, MODELS_MAX = 20, 4000, 4000, 2000, 8
+ROLES = ("wrote", "ran", "checked", "wrote-text", "other")
+MODEL_KEYS = {"model", "role", "provider", "client", "independent"}
+SUBMISSION_ID = re.compile(r"[A-Za-z0-9._:-]{1,100}")
+_VERDICT = re.compile(
+    r"\b(?:authors?|paper|source|article|study|table|figure|equation|publication)\b[^.?!]{0,40}?"
+    r"\b(?:is|are|was|were)\s+(?:wrong|incorrect|mistaken|erroneous|in\s+error)\b"
+    r"|\b(?:error|mistake|typo|blunder)s?\s+(?:in|by|of)\s+(?:the\s+)?"
+    r"(?:paper|source|authors?|article|study|table|figure|publication)\b", re.IGNORECASE)
+_RESOLVED = re.compile(r"\bresolved\b", re.IGNORECASE)  # "unresolved" has no word boundary before "resolved"
+
+
+def preamble(text: str) -> list[tuple[int, str]]:
+    """The lines before the first '## ' heading, numbered from 1."""
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if re.match(r"^##\s+\S", line):
+            break
+        out.append((n, line))
+    return out
+
+
+def _field(text: str, key: str) -> tuple[int, str] | None:
+    """A 'key:' line of the preamble: its line number and everything after the colon to the first section."""
+    lines = preamble(text)
+    for i, (n, line) in enumerate(lines):
+        m = re.match(rf"^\s*{key}\s*:(.*)$", line)
+        if m:
+            return n, "\n".join([m.group(1)] + [x for _, x in lines[i + 1:]])
+    return None
+
+
+def _family(entry: dict) -> tuple[str, str]:
+    """The kit's guess at a model's family: its provider, and the first word of the model name, lower-cased."""
+    provider = entry.get("provider") if isinstance(entry.get("provider"), str) else ""
+    words = re.findall(r"[a-z]+", str(entry.get("model", "")).lower())
+    return provider.strip().lower(), words[0] if words else ""
+
+
+def _same_family(a: dict, b: dict) -> bool:
+    (pa, wa), (pb, wb) = _family(a), _family(b)
+    return bool((pa and pa == pb) or (wa and wa == wb))
+
+
+def check_models(text: str, name: str | None) -> list[Finding]:
+    """HF4, HF5: the aiModels list."""
+    got = _field(text, "aiModels")
+    if got is None:
+        return []
+    ln, rest = got
+    try:
+        models, _ = json.JSONDecoder().raw_decode(rest.lstrip())
+    except ValueError:
+        return [Finding(ERROR, "HF4", "aiModels is not JSON the kit can read: write a list such as "
+                                      '[{"model": "...", "role": "wrote"}]', name, ln)]
+    if not isinstance(models, list):
+        return [Finding(ERROR, "HF4", "aiModels must be a list of entries", name, ln)]
+    out: list[Finding] = []
+    if len(models) > MODELS_MAX:
+        out.append(Finding(ERROR, "HF4", f"aiModels has {len(models)} entries; the platform takes at most "
+                                         f"{MODELS_MAX}", name, ln))
+    good = []
+    for i, e in enumerate(models, 1):
+        if not isinstance(e, dict):
+            out.append(Finding(ERROR, "HF4", f"aiModels entry {i} must be an object with model and role, such as "
+                                             '{"model": "...", "role": "wrote"}', name, ln))
+            continue
+        if not (isinstance(e.get("model"), str) and e["model"].strip()):
+            out.append(Finding(ERROR, "HF4", f"aiModels entry {i} needs a model name", name, ln))
+        if e.get("role") not in ROLES:
+            out.append(Finding(ERROR, "HF4", f"aiModels entry {i}: role must be one of {', '.join(ROLES)}", name, ln))
+        for k in ("provider", "client"):
+            if k in e and not isinstance(e[k], str):
+                out.append(Finding(ERROR, "HF4", f"aiModels entry {i}: {k} must be a string", name, ln))
+        if "independent" in e:
+            if e["independent"] is True:
+                out.append(Finding(ERROR, "HF4", f"aiModels entry {i}: independent is never true; the platform "
+                                                 "decides independence from the model families (leave it out, or "
+                                                 "false)", name, ln))
+            elif e["independent"] is not False:
+                out.append(Finding(ERROR, "HF4", f"aiModels entry {i}: independent must be false (or left out)",
+                                   name, ln))
+            elif e.get("role") != "checked":
+                out.append(Finding(WARNING, "HF4", f"aiModels entry {i}: independent belongs on a checked entry",
+                                   name, ln))
+        unknown = sorted(set(e) - MODEL_KEYS)
+        if unknown:
+            out.append(Finding(WARNING, "HF4", f"aiModels entry {i}: {', '.join(unknown)} is none of the fields "
+                                               f"the platform names ({', '.join(sorted(MODEL_KEYS))})", name, ln))
+        good.append((i, e))
+    makers = [e for _, e in good if e.get("role") in ("wrote", "ran")]
+    for i, e in good:
+        if e.get("role") == "checked" and "independent" not in e and any(_same_family(e, x) for x in makers):
+            out.append(Finding(WARNING, "HF5", f"aiModels entry {i} checks the work, and its model looks like the "
+                                               "family of one that wrote or ran it: such a check is not independent, "
+                                               "so set independent: false and say so in the aiUse (the platform "
+                                               "decides families itself; this is the kit's guess)", name, ln))
+    return out
+
+
+def check_fields(text: str, name: str | None) -> list[Finding]:
+    """HF1-HF6 and the house-rule hints HR2, HR3."""
+    out: list[Finding] = []
+    sec = sections(text)
+    for key, label, lo, hi, rule in (("aiuse", "aiUse", AIUSE_MIN, AIUSE_MAX, "HF1"),
+                                     ("note", "note", 0, NOTE_MAX, "HF2"),
+                                     ("changed", "changed", 0, CHANGED_MAX, "HF3")):
+        if key not in sec:
+            continue
+        ln, body = sec[key]
+        size = len(body.strip())
+        if size > hi or size < lo:
+            limit = f"{lo}-{hi}" if lo else f"at most {hi}"
+            out.append(Finding(ERROR, rule, f"{label} is {size} characters; the platform takes {limit}", name, ln))
+    out += check_models(text, name)
+    got = _field(text, "submissionId")
+    if got is not None:
+        ln, rest = got
+        value = rest.split("\n", 1)[0].strip().strip("\"'`")
+        if not SUBMISSION_ID.fullmatch(value):
+            out.append(Finding(ERROR, "HF6", "submissionId must be 1-100 characters of A-Z, a-z, 0-9, '.', '_', ':' "
+                                             "or '-'", name, ln))
+    for key in ("note", "changed"):
+        if key not in sec:
+            continue
+        ln, body = sec[key]
+        verdict = resolved = False
+        for i, line in enumerate(body.splitlines()):
+            plain = re.sub(r"`[^`]*`", "", line)
+            for sentence in re.split(r"(?<=[.!?])\s+", plain):
+                if not verdict and _VERDICT.search(sentence) and not sentence.rstrip().endswith("?"):
+                    verdict = True
+                    out.append(Finding(NOTE, "HR2", "this reads as a verdict on published work; the house rules ask "
+                                                    "for a question for its authors instead (\"Is this a typo?\")",
+                                       name, ln + i))
+            if not resolved and _RESOLVED.search(plain):
+                resolved = True
+                out.append(Finding(NOTE, "HR3", "\"resolved\" has one meaning in an audit: exactly one reading fits "
+                                                "every printed statement; otherwise write unresolved and list the "
+                                                "readings", name, ln + i))
     return out

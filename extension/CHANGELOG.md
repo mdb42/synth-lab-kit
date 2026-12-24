@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+With slk 0.4.0, whose new findings (TY2, SZ4, DC0, DC1, FL1, RP0-RP3, HF1-HF6, HR2, HR3) show in the Problems panel
+like any other: the extension takes each finding's rule and level from `slk` and does not reimplement any check. No
+change to the extension's behaviour. Run "Check drafts" on `handin-drafts.md` to see the hand-in fields' limits.
+
 ## 0.3.2 (2026-12-24)
 
 With slk 0.3.2. No change to the extension's behaviour: it takes each finding's level from `slk`, so `verify`'s VF6,

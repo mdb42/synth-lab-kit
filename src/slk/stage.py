@@ -3,7 +3,7 @@
 The step folder is walked once, top-down: never-hand-in folders (.git, a virtualenv by name or by its pyvenv.cfg,
 caches, node_modules) are not entered, and links are never followed (they are left out, as are unreadable entries).
 What goes in: the manifest's include globs (default: every file), minus the built-in exclusions, the manifest's
-excludes and slk.toml itself, plus the manifest's extra files. Files the platform refuses (PDFs, archives, other
+excludes, slk.toml itself and a DECLARATION.json (the platform writes its own), plus the manifest's extra files. Files the platform refuses (PDFs, archives, other
 binaries) are left out with a note, since they must never go in. If the lock file is required and not selected, it
 is looked for in the step folder's parents (up to the repository root) and added.
 
@@ -21,7 +21,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from slk import checks, provenance, scaffold
+from slk import checks, handin, provenance, replay, scaffold
 from slk.findings import ERROR, NOTE, Finding, UsageError
 from slk.manifest import NAME, Manifest, load
 
@@ -59,6 +59,8 @@ def _select(step: Path, m: Manifest, out: Path | None) -> tuple[list[Path], list
             continue
         if p.name.lower() == NAME:
             left.append((r, f"another step's {NAME}; a manifest is never handed in"))
+        elif handin.is_declaration(r):
+            left.append((r, "the platform writes DECLARATION.json itself; it is never uploaded"))
         elif m.include and not _match(r, m.include):
             left.append((r, "not matched by [stage] include"))
         elif _match(r, m.exclude):
@@ -105,6 +107,8 @@ def upload_name_problem(name: str) -> str | None:
         return "a never-hand-in name or folder"
     if rel.name.lower() == NAME:
         return f"a {NAME}, which stage leaves out"
+    if handin.is_declaration(rel.as_posix()):
+        return "DECLARATION.json, which the platform writes itself"
     if any(x.split(".")[0].upper() in _RESERVED for x in parts):
         return "a name Windows reserves for a device (CON, NUL, COM1, ...)"
     if rel.suffix.lower() in checks.REFUSED_EXT:
@@ -272,6 +276,9 @@ def run_checks(folder: Path, m: Manifest, repo: Path | None = None,
     fs += checks.check_named(added or {}, m, used)
     fs += checks.check_lock(folder, m, w.files)
     fs += provenance.check_provenance(folder, m, repo=repo, files=w.files, added=added)
+    upload = {p.relative_to(folder).as_posix(): p for p in w.files} | dict(added or {})
+    fs += handin.check_handin(list(upload), m)
+    fs += replay.check_replay(upload)
     fs.append(checks.seal_reminder(m))
     fs += checks.seal_setup(m, used)
     fs += checks.scan_setup(m)
@@ -293,14 +300,10 @@ def check_step(step: Path, m: Manifest, repo: Path | None = None) -> list[Findin
     outside = {k: v for k, v in added.items() if k not in names}
     fs = run_checks(step, m, repo=repo or provenance._git_root(step), walked=w, added=outside)
     if added:
-        fs = [f for f in fs if f.rule not in ("EX0", "SZ2", "SZ3")]  # not empty; totals below count the added files
+        # Not empty; the totals below count the added files (a file's own SZ4 has a file, the total's has none).
+        fs = [f for f in fs if f.rule not in ("EX0", "SZ2", "SZ3") and not (f.rule == "SZ4" and f.file is None)]
         every = [*chosen, *outside.values()]
-        total = sum(_size(p) for p in every)
-        if total > checks.MAX_TOTAL:
-            fs.append(Finding(ERROR, "SZ2", f"{total / 2**20:.1f} MiB in all, over the 20 MiB limit"))
-        if len(every) > checks.MAX_FILES:
-            fs.append(Finding("warning", "SZ3", f"{len(every)} files: more than 60, so the upload needs more than "
-                                                "one request"))
+        fs += checks.total_findings(sum(_size(p) for p in every), len(every))
     fs += _extras(step, m, names)[1]
     fs += scaffold.check_placeholders(step)  # README.md and handin-drafts.md, even when not handed in
     if (any(f.rule == "LK1" for f in fs) and m.lock_required
