@@ -16,12 +16,17 @@ the step at `toy-ledger/STEP-1`. The staged copy and the upload's answer go besi
     slk init toy-ledger/STEP-1            # slk.toml, README.md (status list), handin-drafts.md
 
 With the `[credit]` table in place first, `init` writes the credit sentence into the drafts; `slk credit
-toy-ledger/STEP-1` prints it. Before any result:
+toy-ledger/STEP-1` prints it. Before any result, and before uploading anything but code and configuration:
 
 1. Save the step's plan as `toy-ledger/STEP-1/step-plan-snapshot-v1.txt` (the plan snapshot).
 2. Set `[lock]` and `[provenance]` in `toy-ledger/STEP-1/slk.toml`.
-3. Declare the choices: through your connector (the declare-choices tool), and in the script's docstring.
-4. Commit the script and its inputs, then run it once:
+3. Declare the choices: through your connector (the declare-choices tool), and in the script's docstring. The
+   platform records the hand-in as declared first only if the declaration came before the first upload of any
+   results file, and by its definition that is any file that is not code or configuration: the README and
+   transcribed inputs count (DC0 lists them).
+4. Optionally, write a `replay.yaml` (`python`, `requirements`, `tests`, `run`, `outputs`, `plants`) so the platform
+   can replay the run; `check` reads it (RP0-RP3).
+5. Commit the script and its inputs, then run it once:
 
        git add toy-ledger/STEP-1
        git commit -m "STEP-1: choices declared before the first run"
@@ -34,7 +39,7 @@ Then check, stage, upload and verify:
     # Upload ../staged/STEP-1 with your connector's upload command (requestContributionUpload),
     # and save its JSON answer, as it came, as ../answers/STEP-1.json.
     slk verify ../answers/STEP-1.json toy-ledger/STEP-1 --write=toy-ledger/STEP-1/SHA256SUMS
-    slk check --drafts toy-ledger/STEP-1/handin-drafts.md   # the aiUse and note, before a person reads them
+    slk check --drafts toy-ledger/STEP-1/handin-drafts.md   # aiUse, aiModels, note: limits and credit
 
 `verify` must end with `0 errors` and "the upload matches the local files"; `--write` keeps the platform's list in
 the step folder (`init`'s `slk.toml` leaves it out of a later hand-in). A person reads the drafts, and then the
@@ -262,6 +267,24 @@ backtracks badly (nested repeats such as `(a+)+`) can make a check on a long lin
 `[credit]` is merged from every `slk.toml` from the drafts' folder up to the repository root, the nearest value of
 each key winning, so the line can sit at the root of a contributions repository and a step can change only `subject`.
 
+## The platform's rules the kit follows
+
+As the platform stated them to contributors in December 2026 (its connector's descriptions of the upload, the
+declaration, the hand-in and the leases). What the kit checks, and what it cannot know:
+
+| Rule | The kit |
+|---|---|
+| An upload takes UTF-8 text, code, JSON, CSV, YAML, Markdown and notebooks; archives, programs and files holding a key or password are refused. | TY1 (refused kinds, binaries, not UTF-8), TY2 (another kind of text: the platform's list of extensions is not published), KY1. |
+| At most 2 MB a file, 20 MB in all, 60 files per request (more go in later requests while the link works, 60 minutes). | SZ1-SZ4. Which megabyte is meant is not stated. |
+| Do not upload `DECLARATION.json`: the platform writes it when the choices are declared. | `stage` leaves it out; DC1. |
+| Choices are declared before any result; the hand-in counts as declared first when the declaration came before the first upload of any results file (anything not code or configuration, or under an output, results or out folder). Declared names can only be added to, never rewritten. | DC0 lists the results files. Whether the choices were declared, and when, only the platform knows. |
+| The intake checks the AI-use statement, the declared choices, that "code, environment, outputs and a log are all present", every file's SHA-256, and a well-formed `replay.yaml` when there is one. A failing check says what to fix, up to 3 re-checks. | FL1 (the kit's reading of the files check), RP0-RP3, and `verify` for the hashes. The intake's own criteria are not published. |
+| A hand-in with code is replayed when it carries a `replay.yaml` (`python`, `requirements`, `tests`, `run`, `outputs`, `plants`), in a fresh sandbox: only the declared run command, no network, no secrets, an empty environment, CPU and memory limits, the inputs read-only and without the contributor's outputs. The outputs are compared with the declared checks on the server, exactly, reading only decimal strings; level 2 plants the platform's own errors in the inputs, each of which must fail. | RP0-RP3 check the manifest's form and the files it names. The kit does not replay: the schema beyond the key names, the sandbox's limits and the server's checkers are not published. |
+| aiUse 20-4000 characters, saying which app and which model did what; note up to 4000; changed up to 2000; aiModels at most 8 entries with a role (`wrote`, `ran`, `checked`, `wrote-text`, `other`), `independent` false on a checked entry that is not independent and never true; a check counts as independent only when its model family differs from every `wrote` and `ran` entry; submissionId 1-100 characters of `[A-Za-z0-9._:-]`. | HF1-HF6 in `check --drafts`. HF5 guesses families from the provider or the model name's first word. |
+| The model family a lease named is checked against aiModels at hand-in; if they differ, the slot is released and the work can still be accepted as an alternative route. | Not checked: the kit does not know the lease. |
+| Leases (v19 ledgers): a platform lease of 30 minutes or an external one of 4 hours, renewed with a progress text (20-600 characters, never the last one repeated, at most every 10 minutes) or a scheduler receipt; 72 hours at most per lease and per person per step in any 7 days; after 2 missed renewals the slot is offered again. At most 3 open contributions per account; v18 ledgers have 14-day claims without renewal. | Not checked: leases live on the platform. |
+| House rules: declare first; a finding in published work is a question for its authors, never a verdict; in an audit "resolved" means exactly one reading fits every printed statement; a typed-in input carries its page and table or figure, and a publisher's PDF is never uploaded or quoted beyond short quotations; each AI model and what it did is named honestly, and a check by the same model is not independent; a fresh, short session per step. | DC0; HR2 and HR3 (notes, by pattern); TY1 for PDFs; HF4 and HF5. The rest is for a person (and SL0 reminds of the seal). |
+
 ## Rules
 
 | Rule | Level | What |
@@ -340,9 +363,10 @@ hash, every other listed file was compared or is exempt (written by the platform
 file that would be handed in is missing from the upload, every local file could be read, and there is no error. Otherwise, with no
 error, it says no mismatch was found but not every file was compared.
 
-The size and count limits, refused types and the credit conventions follow what the platform and one ledger asked of
-contributions in December 2026; if the platform's rules change, the constants at the top of `src/slk/checks.py` are
-the place to follow them.
+The limits, types and hand-in fields follow the platform's published rules as of December 2026 (next section); the
+credit sentence and the note's voice (CR1-CR4) are conventions one ledger asked for. If the platform's rules change,
+the constants at the top of `src/slk/checks.py`, `src/slk/handin.py`, `src/slk/replay.py` and the hand-in section of
+`src/slk/drafts.py` are the places to follow them.
 
 ## Output for programs
 

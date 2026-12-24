@@ -67,8 +67,9 @@ A one-page, plain-language guide to a first contribution is included (`docs/how-
 2. **Adopt or adapt it.** Take the kit, the guide or the step-folder layout into Synthesis Lab's own materials, under
    the MIT licence, changed however suits the platform.
 3. **Fold its checks into intake.** The platform's intake already records every file's SHA-256, looks for the
-   AI-use statement and the declared choices, and checks the files a step needs. The kit's other checks would sit
-   beside those: the personal-detail scan, refused file types, a check that each output's recorded code and input
+   AI-use statement and the declared choices, checks the files a step needs and that a `replay.yaml` is well formed
+   (the kit 0.4.0 checks the same things locally, before the upload, by the rules the platform publishes). The kit's
+   other checks would sit beside those: the personal-detail scan, refused file types, a check that each output's recorded code and input
    hashes still match the files, and the seal-pattern scan. Each is small and could run server-side on each upload,
    so every contributor benefits whatever tools they use.
 

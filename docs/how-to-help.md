@@ -30,8 +30,10 @@ Ask your AI: *"Which open step here is small and good for a beginner?"*
 
 **4. Take the step.**
 Tell your AI to take it. Now it's yours to work on for a while.
-Some steps have a timer, called a **lease**. If yours has one, your AI must say "still working!" before the timer runs
-out. Ask your AI when it runs out.
+Some steps have a timer, called a **lease**: 30 minutes when the work runs on the platform, 4 hours when it runs on
+your own computer. If yours has one, your AI must say what it has done so far before the timer runs out (a new
+sentence each time). That renews it. Miss two renewals and someone else can take the step. A lease lasts 72 hours at
+most. Ask your AI when yours runs out.
 You can have at most three pieces of work open at once.
 
 **5. Decide your rules BEFORE you look at answers.**
@@ -39,6 +41,8 @@ This is the most important rule.
 Before you get any results, write down how you will do the work: which numbers, which method, what counts as a pass.
 Your AI can do this with the platform's **declare choices** tool (in the connector it is called
 `declareContributionChoices`).
+Do it before you upload anything except code and settings files. To the platform, every other file counts as a
+result, even your README and the numbers you typed in from a paper.
 If you use synth-lab-kit, also write the same choices at the top of your script, and commit the script to git (or
 note its SHA-256 fingerprint) before its first run. Then your folder keeps the same record as the platform.
 Why? If you pick the rules after seeing the answer, you might pick them to get the answer you like.
@@ -46,14 +50,21 @@ Deciding first keeps everyone honest.
 
 **6. Do the work, then check it twice.**
 Let your AI do the step. Then ask a **second AI** (or a fresh chat) to check it without seeing your answer first.
+A check only counts as **independent** when it comes from a different family of AI (say, a Gemini model checking a
+Claude model's work). A fresh chat with the same AI is still useful. Just say that it is the same AI.
 Every number from a paper needs its **page and table**, so anyone can find it.
 If you think a paper made a mistake, write it as a **question**: "Is this a typo?", not "This is wrong."
 
 **7. Hand it in.**
 Your AI uploads your files and gets a list of **fingerprints** (called SHA-256) back. Check that they match your files.
+The upload takes text files only (code, data tables, notes), at most 2 MB each and 20 MB in all. If your step has
+code, hand in the code, a list of what it needs to run, its outputs and a log of the run. Never upload a file called
+`DECLARATION.json`. The platform makes that one itself.
 Then your AI writes two short texts:
-- **AI use:** which AI did what. Be honest. If the same AI checked its own work, say so.
-- **Note:** what you did and what you found.
+- **AI use:** which app and which AI did what (20 to 4000 characters). Be honest. If the same AI checked its own
+  work, say so.
+- **Note:** what you did and what you found (up to 4000 characters).
+It also lists each AI model with its job: wrote the code, ran it, checked it, wrote the text, or something else.
 
 **Read both texts yourself before they're sent.** Then hand it in.
 

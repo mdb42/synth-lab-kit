@@ -82,7 +82,8 @@ schema is documented in [usage.md](usage.md); fields are only ever added within 
 - Required keys per output pattern (R14) and source hashes kept apart from input hashes (R15): one step each so far.
 - A record of what `stage` staged (open question 2): `verify` on a step folder recomputes it instead.
 - `stage` offering a `.txt` copy of a type the platform refuses (R23): `verify` recognises such copies; whether
-  `stage` should make them waits for the platform's list of accepted types.
+  `stage` should make them waits for the platform's list of accepted extensions (it now names the kinds, not the
+  extensions; TY2 warns, 0.4.0).
 - `slk note` (E6, E12, E25) and the later candidates below.
 
 Later candidates: `note` lint (E6, E12, E25), `diff-outputs` (E17), `review-pack` for an independent second check
@@ -170,6 +171,51 @@ finding.
 - **Documentation a newcomer can follow alone** (C8, C9). Runtime and build requirements are stated apart; usage.md
   lists every `slk.toml` key with its type and default, so no reader needs the source; a hand-in from scratch runs
   every command from one folder; CK1 names what it does not count.
+
+### Phase 6: the platform's published rules (0.4.0)
+
+The platform now states its rules for contributors in its connector: the upload's accepted kinds and limits, the
+declaration, the hand-in's fields, the intake's checks, the replay manifest and the sandbox, the leases and the house
+rules (evidence P1 and on). The kit follows them where it can check them locally, and says where it assumes.
+
+- **What the platform enforces itself, the kit still checks first.** A refusal at upload or a failed intake check
+  costs a round trip (and the intake allows 3 re-checks); the kit's job is to catch it before. The level follows how
+  sure the kit is that the platform would refuse: an error where the stated rule settles it (over 2 MiB, aiUse under
+  20 characters, a role the platform does not name, `independent: true`, `DECLARATION.json` in the upload), a warning
+  where the rule is stated but its exact reading is not (another kind of text, TY2; between 2,000,000 bytes and
+  2 MiB, SZ4; the intake's files check, FL1; `replay.yaml` keys and named files, RP2, RP3; the model-family guess,
+  HF5), and a note where only the contributor can know (DC0: whether the choices were declared yet).
+- **"2 MB" is read both ways** (P1). Over the binary reading (2,097,152 bytes) a file is refused under either reading,
+  so SZ1 stays an error and `stage` does not copy it; between the two readings SZ4 warns and `stage` copies. Choosing
+  the decimal reading alone would make an error of a file the platform may take.
+- **Results by the platform's definition, counted from the named kinds only** (P3). The platform's lists of code and
+  configuration extensions end in "...". The kit counts only the named ones (`.py`, `.ipynb`, `.js`, `.sh`; `.toml`,
+  `.yml`, requirements files; `.yaml` as the same kind as `.yml`), so any doubt makes a file a result, and the DC0
+  reminder errs on the early side. DC0 is a note, not a warning: a step whose choices were declared long ago would
+  otherwise warn on every check.
+- **DECLARATION.json is left out by `stage`, an error elsewhere** (P2). The platform asks that it never be uploaded;
+  a local copy (from an earlier upload's answer) is a likely accident. `stage` leaves it out silently, like
+  `slk.toml`, and lists it; `check` on any other folder makes it an error (DC1).
+- **The intake's files check, only for a hand-in with code** (P4). "Code, environment, outputs and a log" fits a
+  computed step; what it asks of a reading step is not stated, so FL1 says nothing there rather than warn every
+  reading step. `lock.required = false` with a reason counts as the environment record, since the kit already asks
+  for that reason (LK0); whether the platform agrees is not known, and the docs say so.
+- **`replay.yaml` read by a small reader, not a YAML library** (P5). The kit stays standard-library only. The reader
+  takes block-style top-level keys with `- item` lists, inline lists and `|` or `>` blocks; it reports only what is
+  certainly not well formed (a tab in the indentation, a key twice, a top-level line that is not `key: value`), and a
+  form it does not read (flow or tagged) is a note, never an error. Which keys are required and the form of each value
+  are not published, so the kit checks the key names, a `run` (the replay runs only that command), and that the
+  scripts, requirements files and outputs it names are in the hand-in. `plants` and `python` are not checked.
+- **Hand-in fields in `check --drafts`** (P6). The drafts file keeps its shape; `aiModels:` is read as JSON that may run
+  over lines, and optional `submissionId:` and `## changed` are read when present. Lengths are counted on the
+  section's text without its surrounding blank lines. Independence: the platform decides model families; HF5 guesses
+  from the provider or the model name's first word and only warns when a checked entry looks like a writer's family
+  and does not already say `independent: false`.
+- **House rules 2 and 3 as notes** (P7, E6). A verdict pattern on sentences that are not questions, and the word
+  "resolved", with the rule's own wording. Notes never change the exit code: a pattern cannot judge a sentence, and
+  "resolved" has honest uses.
+- **Leases and the lease's model family are documented, not checked** (P8): they live on the platform, which the kit
+  does not call.
 
 ## Decided
 

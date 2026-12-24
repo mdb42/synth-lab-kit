@@ -14,8 +14,8 @@ R-items came from using the kit on real hand-ins. Status: **built**, **planned**
 | E3 | Uploaded files' hashes were compared by hand. | `stage`, then `verify` on the returned list. | built |
 | E4 | Caches and stray files had to be left out and the lock file put in, from a checklist. | Staging rules from a per-step manifest. | built |
 | E5 | A replay in a clean, no-network sandbox can differ from the local run, and the difference shows only after hand-in. | Local replay before hand-in. | planned |
-| E6 | Findings about a source were asked to be phrased as questions, not verdicts. | Note linter. | planned |
-| E7 | The hand-in texts have length limits and required parts. | Drafts check. | built (credit, voice), planned (lengths, parts) |
+| E6 | Findings about a source were asked to be phrased as questions, not verdicts. | Note linter; HR2 and HR3 hints in `check --drafts` (0.4.0). | built (hints), planned (linter) |
+| E7 | The hand-in texts have length limits and required parts. | Drafts check. | built (credit, voice; lengths and aiModels in 0.4.0) |
 | E8 | Contribution conversations needed keeping verbatim for the contributor's records. | Inbox that keeps each message. | idea (extension) |
 | E9 | A newcomer must gather a step's plan, gates, planted errors and house rules from several reads. | Step briefing (extension); `slk init` for the folder layout. | built (`init`), planned (briefing) |
 | E10 | An output's recorded code hashes went stale after a module was edited, caught just before upload. A reference script also recorded the machine name. | Provenance pass: recorded hashes against the files, required keys present. | built |
@@ -84,6 +84,23 @@ learning only from its documentation, on 2026-12-24. Their friction, stated gene
 | C7 | `init`'s templates used terms no document explained (the plan snapshot file, a script committed before its first run, planted errors); the drafts template's credit line could only be filled with an approval the newcomer had not given; the first-contribution guide named a platform tool for declaring choices while the kit's template said a docstring, and the two read as alternatives. | The terms explained in usage.md; a commented `[credit]` example that assumes nothing; both records of the choices described as one process. | fixed |
 | C8 | An offline install failed: the README said there were no dependencies, but building the package needs `setuptools>=77` from the index. | Runtime (none) and build requirements stated apart, with the run-in-place commands for bash and PowerShell. | fixed |
 | C9 | The docs sent readers into the source for the `slk.toml` keys; the quickstart counted "four checks" over five commands; the hand-in recipe changed working folder between commands; CK1's counts did not add up to the folder's files (the manifest is in neither); the extension's README offered a download that does not exist. | Every key in usage.md with type and default; the quickstart's wording; a hand-in from scratch, run from one folder; CK1 says `slk.toml` is not counted; "build" only. | fixed |
+
+## From the platform's published rules
+
+In December 2026 the platform began stating its contributor rules in its connector's tool descriptions: the upload,
+the declaration, the hand-in, the intake checks, the replay sandbox, the leases and the house rules. Each item is a
+place where the kit disagreed with them, was out of date, or could check a stated rule before the upload.
+
+| # | Problem | What changed | Status |
+|---|---|---|---|
+| P1 | The kit's size limits were its own reading of unpublished limits (2 MiB, 20 MiB, 60 files). The platform now states "2 MB a file and 20 MB in all" and 60 files per request, without saying which megabyte. Its accepted kinds are stated as text, code, JSON, CSV, YAML, Markdown and notebooks; the kit refused binaries and non-UTF-8 text but said nothing of other text kinds, some of which the platform had refused (R23). | SZ4 warns between the decimal and binary readings; SZ3 says to send the rest in another request; TY2 warns on a text file of another kind. | fixed |
+| P2 | The platform asks that `DECLARATION.json` never be uploaded (it writes its own). The kit treated it as server-written in `verify` only; `stage` would have copied a local one. | `stage` leaves it out; an `extra` may not take its name; DC1 on any other folder. | fixed |
+| P3 | Whether a hand-in counts as declared first depends on the first upload of any results file, and results are anything not code or configuration: a README or transcribed inputs uploaded before the declaration count. The kit's templates said "before the first run", which is not the same moment. | DC0 lists the results files to hand in; usage.md, how-to-help.md and `init`'s status list say "before the first upload of any results file". | fixed |
+| P4 | The intake's files check asks that code, environment, outputs and a log are all present; the kit checked the lock file only. | FL1 (warning, the kit's reading) on a hand-in with code. | fixed |
+| P5 | A hand-in with code is replayed when it carries a `replay.yaml`, and the intake checks that it is well formed; the kit did not know the file. | RP0-RP3: form, key names, a `run`, the files it names; what is not published is said. `init`'s README names it. | fixed |
+| P6 | The hand-in fields have stated limits (aiUse 20-4000, note 4000, changed 2000, aiModels at most 8 entries with five roles and an independence rule, submissionId's form). The kit's drafts template wrote `aiModels` as a list of names, and its example used that shape. | HF1-HF6 in `check --drafts`; the example and the template in the platform's shape. | fixed |
+| P7 | The house rules ask that a finding in published work be a question, and define "resolved" (E6). | HR2 and HR3 as notes. | fixed (hints) |
+| P8 | Leases now run 30 minutes on the platform or 4 hours externally, with renewals, and the lease's model family is checked against aiModels; how-to-help.md spoke only of "a timer". | Documented in usage.md and how-to-help.md; not checked (the kit does not read the platform). | documented |
 
 What worked as meant, across these uses: the personal-detail scan caught home paths in second-check output and a crash
 log before upload; the provenance pass confirmed recorded hashes on every output it was given; per-step lock files and
