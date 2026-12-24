@@ -69,10 +69,11 @@ README = """\
 
 - [ ] Plan read and saved (`step-plan-snapshot-v<N>.txt`)
 - [ ] Inputs checked against the primary source
-- [ ] Choices declared on the platform (declare choices) and in the script's docstring; script committed (or its
-      SHA-256 recorded) before its first run
+- [ ] Choices declared on the platform (declare choices) before the first upload of any results file (anything not
+      code or configuration, this README included) and in the script's docstring; script committed (or its SHA-256
+      recorded) before its first run
 - [ ] Run once; gates: <name: number, passed or not>
-- [ ] Second check (a different model family if possible): <who, what, result>
+- [ ] Second check (a different model family if possible; the same family is not independent): <who, what, result>
 - [ ] `slk check` clean; staged with `slk stage`; uploaded; `slk verify` clean
 - [ ] aiUse and note in `handin-drafts.md` pass `slk check --drafts`; read by a person; handed in
 
@@ -88,7 +89,9 @@ README = """\
 
     python <script>.py
 
-<Run time, and the environment it needs.>
+<Run time, and the environment it needs.> A replay.yaml (python, requirements, tests, run, outputs, plants) lets the
+platform replay the run in its sandbox: no network, an empty environment, the inputs read-only and without these
+outputs.
 
 ## Reviews
 
