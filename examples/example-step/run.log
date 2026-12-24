@@ -1,0 +1,4 @@
+self-test: passed
+black: k = 0.04496 /min, largest residual 0.243 degC
+with_milk: k = 0.04101 /min, largest residual 0.168 degC
+gate (residuals < 0.5 degC): passed; k ratio 0.912

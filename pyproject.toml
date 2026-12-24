@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synth-lab-kit"
+version = "0.3.2"
+description = "Local pre-hand-in checks for Synthesis Lab contributors: scan, stage and check a step folder"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "The synth-lab-kit contributors" }]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["synthesis-lab", "reproducibility", "provenance", "research", "verification"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]   # optional: the tests also run with plain `python -m unittest`
+
+[project.urls]
+Homepage = "https://github.com/mdb42/synth-lab-kit"
+Repository = "https://github.com/mdb42/synth-lab-kit"
+Issues = "https://github.com/mdb42/synth-lab-kit/issues"
+Changelog = "https://github.com/mdb42/synth-lab-kit/blob/main/CHANGELOG.md"
+
+[project.scripts]
+slk = "slk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]

@@ -1,0 +1,78 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest -v
+      - name: Install and run the quickstart
+        shell: bash
+        run: |
+          python -m pip install .
+          slk --version
+          slk check examples/example-step
+          slk check --drafts examples/example-step/handin-drafts.md
+          slk stage examples/example-step --out "$RUNNER_TEMP/staged"
+          slk verify examples/example-step/SHA256SUMS
+          slk verify examples/example-step/SHA256SUMS "$RUNNER_TEMP/staged" --json > /dev/null
+          slk credit examples/example-step
+          slk init "$RUNNER_TEMP/new-step"
+
+  extension:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: npm ci
+      - name: Build
+        run: npm run compile
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npx mocha "out/test/unit/**/*.test.js"
+      - name: Integration tests (VS Code, with the real slk)
+        shell: bash
+        env:
+          SLK_PYTHON: python
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a node ./out/test/integration/run.js; else node ./out/test/integration/run.js; fi
+      - name: Integration tests on the oldest supported VS Code (1.90)
+        if: runner.os == 'Linux'
+        env:
+          SLK_PYTHON: python
+          VSCODE_TEST_VERSION: "1.90.0"
+        run: xvfb-run -a node ./out/test/integration/run.js
+      - name: Package (not published)
+        run: npx @vscode/vsce package --no-dependencies --out synth-lab-kit.vsix

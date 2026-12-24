@@ -1,0 +1,12 @@
+{
+  "_about": "FICTIONAL example data for synth-lab-kit: transcribed from an imaginary paper. No real ledger, step or source.",
+  "source": {
+    "citation": "A. Brew and B. Kettle (2031), 'Cooling curves of a single mug', Journal of Imaginary Thermals 4, 12-19 (fictional)",
+    "where": "Table 1, p. 14"
+  },
+  "ambient_C": 21.0,
+  "readings_C": {
+    "black":     [[0, 85.0], [5, 72.3], [10, 61.7], [15, 53.7], [20, 46.8], [30, 37.7]],
+    "with_milk": [[0, 75.0], [5, 64.9], [10, 57.0], [15, 50.2], [20, 44.9], [30, 36.7]]
+  }
+}

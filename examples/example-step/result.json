@@ -1,0 +1,28 @@
+{
+  "step": "EX-COOLING (fictional example)",
+  "k_per_min": {
+    "black": 0.04496,
+    "with_milk": 0.04101
+  },
+  "max_residual_C": {
+    "black": 0.243,
+    "with_milk": 0.168
+  },
+  "reading": {
+    "k_ratio_milk_over_black": 0.912,
+    "gate_passed": true
+  },
+  "provenance": {
+    "code_sha256": "2c83e3b06b709e938204d4af2d9f1d5f9176870525eef335686d3ff6203e1c5c",
+    "inputs": [
+      {
+        "file": "inputs.json",
+        "sha256": "ddddd4f80e86e1c2f5e5a3fea29881cadee3573912e63fbbcc9cbcd1babe2bd8"
+      }
+    ],
+    "environment": {
+      "python": "3.13.5",
+      "implementation": "CPython"
+    }
+  }
+}

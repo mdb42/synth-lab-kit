@@ -1,0 +1,96 @@
+{
+  "kind": "contribution",
+  "uploaded": [
+    {
+      "filename": "README.md",
+      "ok": true,
+      "path": "contributions/example-cooling-ledger/EX-COOLING/1-a-example/README.md",
+      "bytes": 1413,
+      "sha256": "5a45870d26a22b604060e8b7c6a6c75158d267ff28c578320e435e71477b1c47",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "change": "created"
+    },
+    {
+      "filename": "cooling.py",
+      "ok": true,
+      "path": "contributions/example-cooling-ledger/EX-COOLING/1-a-example/cooling.py",
+      "bytes": 2940,
+      "sha256": "2c83e3b06b709e938204d4af2d9f1d5f9176870525eef335686d3ff6203e1c5c",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "change": "created"
+    },
+    {
+      "filename": "inputs.json",
+      "ok": true,
+      "path": "contributions/example-cooling-ledger/EX-COOLING/1-a-example/inputs.json",
+      "bytes": 533,
+      "sha256": "ddddd4f80e86e1c2f5e5a3fea29881cadee3573912e63fbbcc9cbcd1babe2bd8",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "change": "created"
+    },
+    {
+      "filename": "result.json",
+      "ok": true,
+      "path": "contributions/example-cooling-ledger/EX-COOLING/1-a-example/result.json",
+      "bytes": 620,
+      "sha256": "c3f5f7763bb3a3a9429aabe7364fab9d50ce2cf528e8e32baca179696e7d9951",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "change": "created"
+    },
+    {
+      "filename": "run.log",
+      "ok": true,
+      "path": "contributions/example-cooling-ledger/EX-COOLING/1-a-example/run.log",
+      "bytes": 179,
+      "sha256": "27e5519b8903e5a7d50a978e507e7031b8676c888fe36e28012074784d0a22b4",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "change": "created"
+    }
+  ],
+  "rejected": [],
+  "manifest": {
+    "count": 6,
+    "bytes": 6865,
+    "files": [
+      {
+        "path": "DECLARATION.json",
+        "size": 1180,
+        "sha256": "24950c3ff09f6e0edd880c9bad1bcb0cda162db6680affc0640b0f120cea804d",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "path": "README.md",
+        "size": 1413,
+        "sha256": "5a45870d26a22b604060e8b7c6a6c75158d267ff28c578320e435e71477b1c47",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "path": "cooling.py",
+        "size": 2940,
+        "sha256": "2c83e3b06b709e938204d4af2d9f1d5f9176870525eef335686d3ff6203e1c5c",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "path": "inputs.json",
+        "size": 533,
+        "sha256": "ddddd4f80e86e1c2f5e5a3fea29881cadee3573912e63fbbcc9cbcd1babe2bd8",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "path": "result.json",
+        "size": 620,
+        "sha256": "c3f5f7763bb3a3a9429aabe7364fab9d50ce2cf528e8e32baca179696e7d9951",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "path": "run.log",
+        "size": 179,
+        "sha256": "27e5519b8903e5a7d50a978e507e7031b8676c888fe36e28012074784d0a22b4",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
+      }
+    ],
+    "sha256sums": "24950c3ff09f6e0edd880c9bad1bcb0cda162db6680affc0640b0f120cea804d  DECLARATION.json\n5a45870d26a22b604060e8b7c6a6c75158d267ff28c578320e435e71477b1c47  README.md\n2c83e3b06b709e938204d4af2d9f1d5f9176870525eef335686d3ff6203e1c5c  cooling.py\nddddd4f80e86e1c2f5e5a3fea29881cadee3573912e63fbbcc9cbcd1babe2bd8  inputs.json\nc3f5f7763bb3a3a9429aabe7364fab9d50ce2cf528e8e32baca179696e7d9951  result.json\n27e5519b8903e5a7d50a978e507e7031b8676c888fe36e28012074784d0a22b4  run.log\n",
+    "check": "Fictional: save sha256sums as SHA256SUMS and run sha256sum -c SHA256SUMS in your folder."
+  },
+  "next": "Fictional: saved on the contribution's branch; upload more with the same link while it is open, then hand the work in with its aiUse and note."
+}

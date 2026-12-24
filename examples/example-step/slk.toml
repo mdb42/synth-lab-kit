@@ -1,0 +1,28 @@
+# slk.toml for the FICTIONAL example step EX-COOLING. Every key is optional; see docs/usage.md.
+
+[stage]
+exclude = ["handin-drafts.md", "SHA256SUMS"]   # the drafts are read by a person; SHA256SUMS is the upload's list
+
+[lock]
+required = false
+reason = "standard library only"
+
+[provenance]
+outputs = ["result.json"]        # inputs.json is an input, so it is not held to the provenance keys
+required = ["code_sha256", "environment"]
+
+# A step that a sealed reading rests on would list what must never appear in a hand-in, e.g.:
+# [seal]
+# forbidden_keys = ["k_per_min"]
+# forbidden_patterns = ['0\.04\d+']
+
+# Extra strings for this step only. Your own user and machine names go in the user config (slk config --init).
+[scan]
+extra = ["mug-lab-node-2"]
+
+# The credit sentence `slk check --drafts` expects word for word at the end of the aiUse. It usually sits in a
+# slk.toml at the root of your contributions repository; it is here so the example is self-contained.
+[credit]
+line = "I, A. Example (@a-example), read and approved these texts; I did not write or verify the {subject}"
+subject = "analysis"
+names = ["A. Example", "@a-example"]

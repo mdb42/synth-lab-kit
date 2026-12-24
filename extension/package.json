@@ -1,0 +1,238 @@
+{
+  "name": "synth-lab-kit",
+  "displayName": "Synthesis Lab kit",
+  "description": "Editor view over the slk command line for Synthesis Lab contributors: check, stage and verify a step folder before a hand-in.",
+  "version": "0.3.2",
+  "publisher": "synth-lab-kit",
+  "author": "The synth-lab-kit contributors",
+  "license": "MIT",
+  "private": true,
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mdb42/synth-lab-kit"
+  },
+  "bugs": {
+    "url": "https://github.com/mdb42/synth-lab-kit/issues"
+  },
+  "homepage": "https://github.com/mdb42/synth-lab-kit/tree/main/extension",
+  "keywords": [
+    "synthesis-lab",
+    "reproducibility",
+    "provenance",
+    "verification"
+  ],
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension runs a Python interpreter on the workspace's files; it needs a trusted workspace."
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": [
+    "workspaceContains:**/slk.toml"
+  ],
+  "main": "./out/src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "synthLab.checkStep",
+        "title": "Check step",
+        "category": "Synthesis Lab",
+        "icon": "$(check)"
+      },
+      {
+        "command": "synthLab.checkDrafts",
+        "title": "Check hand-in drafts",
+        "category": "Synthesis Lab",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "synthLab.stageStep",
+        "title": "Stage step (build the upload folder)",
+        "category": "Synthesis Lab",
+        "icon": "$(package)"
+      },
+      {
+        "command": "synthLab.verifyUpload",
+        "title": "Verify upload against the step",
+        "category": "Synthesis Lab",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "synthLab.initStep",
+        "title": "Start a new step folder",
+        "category": "Synthesis Lab",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "synthLab.showCredit",
+        "title": "Show credit sentence",
+        "category": "Synthesis Lab",
+        "icon": "$(quote)"
+      },
+      {
+        "command": "synthLab.refreshSteps",
+        "title": "Refresh steps",
+        "category": "Synthesis Lab",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "synthLab.showOutput",
+        "title": "Show output",
+        "category": "Synthesis Lab",
+        "icon": "$(output)"
+      }
+    ],
+    "configuration": {
+      "title": "Synthesis Lab kit",
+      "properties": {
+        "synthLab.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Python interpreter that runs `slk` (3.11 or later). A user setting only: a workspace's own settings cannot choose what runs. Empty: the interpreter selected in the Python extension, if it is installed, else `python` (Windows) or `python3`, found on `PATH`."
+        },
+        "synthLab.kitPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Optional: a clone of synth-lab-kit (or its `src` folder), used as the only `PYTHONPATH` so `slk` runs without installing it. A user setting only. Empty: `slk` must be installed for the interpreter (`python -m pip install .`)."
+        },
+        "synthLab.runOnSave": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Check a step again when a file inside it is saved (debounced). Saving the step's `handin-drafts.md` checks the drafts."
+        },
+        "synthLab.runOnSaveDelay": {
+          "type": "number",
+          "default": 800,
+          "minimum": 100,
+          "markdownDescription": "Milliseconds to wait after the last save before checking (with `#synthLab.runOnSave#`)."
+        },
+        "synthLab.showNotes": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show `slk`'s notes (such as SL0, the reminder that no scan catches a derived value) in the Problems panel as information."
+        }
+      }
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "synthLab.steps",
+          "name": "Synthesis Lab steps",
+          "icon": "$(beaker)"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "synthLab.steps",
+        "contents": "No step folders (folders with an slk.toml) in this workspace.\n[Start a new step folder](command:synthLab.initStep)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "synthLab.refreshSteps",
+          "when": "view == synthLab.steps",
+          "group": "navigation"
+        },
+        {
+          "command": "synthLab.initStep",
+          "when": "view == synthLab.steps",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "synthLab.checkStep",
+          "when": "view == synthLab.steps && viewItem == step",
+          "group": "inline@1"
+        },
+        {
+          "command": "synthLab.stageStep",
+          "when": "view == synthLab.steps && viewItem == step",
+          "group": "inline@2"
+        },
+        {
+          "command": "synthLab.checkStep",
+          "when": "view == synthLab.steps && viewItem == step",
+          "group": "1_slk@1"
+        },
+        {
+          "command": "synthLab.stageStep",
+          "when": "view == synthLab.steps && viewItem == step",
+          "group": "1_slk@2"
+        },
+        {
+          "command": "synthLab.verifyUpload",
+          "when": "view == synthLab.steps && viewItem == step",
+          "group": "1_slk@3"
+        },
+        {
+          "command": "synthLab.showCredit",
+          "when": "view == synthLab.steps && viewItem == step",
+          "group": "1_slk@4"
+        },
+        {
+          "command": "synthLab.checkDrafts",
+          "when": "view == synthLab.steps && viewItem == drafts",
+          "group": "inline@1"
+        },
+        {
+          "command": "synthLab.checkDrafts",
+          "when": "view == synthLab.steps && viewItem == drafts",
+          "group": "1_slk@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "synthLab.initStep",
+          "when": "explorerResourceIsFolder",
+          "group": "7_synthlab@1"
+        },
+        {
+          "command": "synthLab.checkDrafts",
+          "when": "resourceFilename == handin-drafts.md",
+          "group": "7_synthlab@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "synthLab.refreshSteps",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src test",
+    "test": "npm run compile && mocha \"out/test/unit/**/*.test.js\"",
+    "test:integration": "npm run compile && node ./out/test/integration/run.js",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "eslint": "^10.17.0",
+    "mocha": "^11.8.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
