@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.3.2 (unreleased)
+## 0.3.2 (2026-12-24)
 
 With slk 0.3.2. No change to the extension's behaviour: it takes each finding's level from `slk`, so `verify`'s VF6,
 now an error, shows as one. Its README says to build the `.vsix` (there is no download) under a name without the
 version (`--out synth-lab-kit.vsix`).
 
-## 0.3.1 (unreleased)
+## 0.3.1 (not released separately; included in 0.3.2)
 
 With slk 0.3.1; from the review in the kit's `docs/reviews/TRIAGE.md`.
 

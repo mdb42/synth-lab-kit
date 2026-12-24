@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.3.2 (unreleased)
+## 0.3.2 (2026-12-24)
 
 Fixes from two cold starts: newcomers of two model families each made a mock contribution with only the kit's
 documentation ([docs/evidence.md](docs/evidence.md), C1 and on).
