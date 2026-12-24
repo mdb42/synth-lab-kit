@@ -164,7 +164,8 @@ five files lists six. Save the answer as it came, outside the step folder, and t
 `slk init STEP` creates STEP (or uses it, if it is a folder without these files) and writes `slk.toml` (every table,
 commented, with `handin-drafts.md` and checksum lists excluded from the hand-in), `README.md` (title, status list,
 files table, replay, reviews, AI use) and `handin-drafts.md` (`aiModels:`, `## aiUse` ending in the credit sentence of
-the nearest `[credit]` table, `## note`). If any of the three exists it writes nothing and exits 2.
+the nearest `[credit]` table, `## note`, and a line on the fields' limits). If any of the three exists it writes
+nothing and exits 2.
 
 The README and the drafts hold `<...>` gaps to fill, such as `<one-line title>`. While any is left, `slk check` on
 the step warns (IN1), with the file and line. A declared output that does not exist yet (`[provenance] outputs`
@@ -308,6 +309,14 @@ each key winning, so the line can sit at the root of a contributions repository 
 | CR3 | warning | Your name or handle appears outside the credit sentence. |
 | CR4 | warning | "I" or "you" in the note (name the roles instead), or no `## note` section. |
 | CR0 | note | No `[credit]` table was found, so the credit sentence was not checked. |
+| HF1 | error | `## aiUse` is not 20-4000 characters (the platform's limits; counted on the section's text without its surrounding blank lines). |
+| HF2 | error | `## note` is over 4000 characters. |
+| HF3 | error | `## changed` (the text answering a change request) is over 2000 characters. |
+| HF4 | error (warning) | `aiModels:` is not a JSON list of at most 8 entries, each with a `model` and a `role` (`wrote`, `ran`, `checked`, `wrote-text` or `other`), optional `provider` and `client` strings and an optional `independent`, which is never true. A field the platform does not name, or `independent` on an entry that is not `checked`, is a warning. |
+| HF5 | warning | A `checked` entry without `"independent": false` whose model looks like the family of a `wrote` or `ran` entry (the same `provider`, or the same first word of the model name). The platform counts a check as independent only when its model family differs from every `wrote` and `ran` entry, and decides families itself; this is the kit's guess. |
+| HF6 | error | `submissionId:` is not 1-100 characters of `A-Z`, `a-z`, `0-9`, `.`, `_`, `:`, `-`. |
+| HR2 | note | A sentence of the note (or `## changed`) that is not a question reads as a verdict on published work ("the authors are wrong", "an error in the paper"). House rule 2: what you find in published work is a question for its authors. |
+| HR3 | note | "resolved" in the note (not "unresolved"). House rule 3: in an audit, "resolved" means exactly one reading fits every printed statement; otherwise it is unresolved and the readings are listed. |
 | VF0 | note | `verify`: how many listed files match. |
 | VF1 | error | A listed file's hash differs from the local file. |
 | VF2 | error | A listed file is not in the local folder. |

@@ -1,4 +1,9 @@
-aiModels: ["Example Model 1 (fictional)", "Another Model 2 (fictional)"]
+aiModels: [
+  {"model": "Example Model 1 (fictional)", "role": "wrote"},
+  {"model": "Example Model 1 (fictional)", "role": "ran"},
+  {"model": "Example Model 1 (fictional)", "role": "wrote-text"},
+  {"model": "Another Model 2 (fictional)", "role": "checked"}
+]
 
 ## aiUse
 

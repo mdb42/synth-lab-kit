@@ -102,6 +102,11 @@ README = """\
 DRAFTS = """\
 aiModels: []
 
+The list above is JSON, at most 8 entries such as {{"model": "...", "role": "wrote"}}, one per model and role: wrote,
+ran, checked, wrote-text or other (provider and client may be added). A checked entry whose model family also wrote
+or ran the work adds "independent": false (never true). A submissionId: line may follow aiModels. After a change
+request, add a ## changed section (at most 2000 characters). aiUse takes 20-4000 characters, the note up to 4000.
+
 ## aiUse
 
 <Which model did what: the reading, the code, the runs, the second check and which model family made it.> {credit}
