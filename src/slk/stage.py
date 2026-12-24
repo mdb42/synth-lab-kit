@@ -3,7 +3,7 @@
 The step folder is walked once, top-down: never-hand-in folders (.git, a virtualenv by name or by its pyvenv.cfg,
 caches, node_modules) are not entered, and links are never followed (they are left out, as are unreadable entries).
 What goes in: the manifest's include globs (default: every file), minus the built-in exclusions, the manifest's
-excludes and slk.toml itself, plus the manifest's extra files. Files the platform refuses (PDFs, archives, other
+excludes, slk.toml itself and a DECLARATION.json (the platform writes its own), plus the manifest's extra files. Files the platform refuses (PDFs, archives, other
 binaries) are left out with a note, since they must never go in. If the lock file is required and not selected, it
 is looked for in the step folder's parents (up to the repository root) and added.
 
@@ -21,7 +21,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from slk import checks, provenance, scaffold
+from slk import checks, handin, provenance, scaffold
 from slk.findings import ERROR, NOTE, Finding, UsageError
 from slk.manifest import NAME, Manifest, load
 
@@ -59,6 +59,8 @@ def _select(step: Path, m: Manifest, out: Path | None) -> tuple[list[Path], list
             continue
         if p.name.lower() == NAME:
             left.append((r, f"another step's {NAME}; a manifest is never handed in"))
+        elif handin.is_declaration(r):
+            left.append((r, "the platform writes DECLARATION.json itself; it is never uploaded"))
         elif m.include and not _match(r, m.include):
             left.append((r, "not matched by [stage] include"))
         elif _match(r, m.exclude):
@@ -105,6 +107,8 @@ def upload_name_problem(name: str) -> str | None:
         return "a never-hand-in name or folder"
     if rel.name.lower() == NAME:
         return f"a {NAME}, which stage leaves out"
+    if handin.is_declaration(rel.as_posix()):
+        return "DECLARATION.json, which the platform writes itself"
     if any(x.split(".")[0].upper() in _RESERVED for x in parts):
         return "a name Windows reserves for a device (CON, NUL, COM1, ...)"
     if rel.suffix.lower() in checks.REFUSED_EXT:
@@ -272,6 +276,7 @@ def run_checks(folder: Path, m: Manifest, repo: Path | None = None,
     fs += checks.check_named(added or {}, m, used)
     fs += checks.check_lock(folder, m, w.files)
     fs += provenance.check_provenance(folder, m, repo=repo, files=w.files, added=added)
+    fs += handin.check_handin([p.relative_to(folder).as_posix() for p in w.files] + list(added or {}), m)
     fs.append(checks.seal_reminder(m))
     fs += checks.seal_setup(m, used)
     fs += checks.scan_setup(m)

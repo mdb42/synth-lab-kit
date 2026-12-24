@@ -73,7 +73,8 @@ the kit for its Python interpreter, installed or named by `synthLab.kitPath`. In
   whatever its name). Links are never followed: `stage` leaves them out and `check` warns (EX2); so are entries that
   cannot be read, such as a WSL virtualenv's Linux symlinks seen from Windows.
 - **What `stage` hands in:** the `include` globs (default: every file), minus the built-in exclusions, the `exclude`
-  globs, refused file types and `slk.toml` itself, plus the `extra` files. If the lock file is required and not
+  globs, refused file types, `slk.toml` itself and a top-level `DECLARATION.json` (the platform writes its own when
+  the choices are declared, and says not to upload one), plus the `extra` files. If the lock file is required and not
   selected, it is looked for in the step folder's parents up to the repository root and added (ST2); outside a
   repository, never in the home folder or a drive's root. Every upload name must stay inside the staged folder
   (ST3), and no file is copied over another. An `extra`'s `from` must stay inside the repository (outside one,
@@ -287,6 +288,9 @@ each key winning, so the line can sit at the root of a contributions repository 
 | ST1 / ST2 | error / note | An `extra` file was not found, or is a link (never followed) / the lock file was added from a parent folder. |
 | ST3 | error | An `extra` file's upload name (`as`) is refused: absolute, holding `..`, a never-hand-in name, `slk.toml`, a refused type, or the name of a file already in the upload. Nothing is copied for it. |
 | ST4 | error | `stage` could not copy a file (it is named; the staged folder is incomplete). |
+| DC1 | error | `DECLARATION.json` is in the folder to upload. The platform writes it when the choices are declared (`declareContributionChoices`) and asks that it never be uploaded; `stage` leaves one out, and an `extra` may not be uploaded under that name (ST3). |
+| DC0 | note | How many of the files to hand in are *results* by the platform's definition: any file that is not code or configuration, and any file under an `output`, `results` or `out` folder (the kit adds `outputs`). The README, transcribed inputs (`.json`) and logs count. The hand-in is recorded as declared first only when the choices were declared before the first upload of any of them. The kit counts as code only `.py`, `.ipynb`, `.js`, `.sh` and as configuration only `.toml`, `.yml`, `.yaml` and `requirements*` files, the kinds the platform names; its own lists are longer, so the kit may count more files than it does. |
+| FL1 | warning | A hand-in with code lacks one of what the intake's files check asks for: "code, environment, outputs and a log". The kit's reading: an environment is the lock file, a `requirements*` file, `pyproject.toml`, `environment.yml`, `replay.yaml` or `lock.required = false` with a reason; outputs are files matching `[provenance] outputs` when it is set, else data files (`.json`, `.csv`, ...) or files under an output folder; a log is a `.log` or `.err` file or one with "log" in its name. What the intake accepts is not published. Not run on a hand-in without code. |
 | PV1 | error | An output's recorded hash of a file differs from the file: the output is stale, rerun it. |
 | PV2 | error | An output's single code hash matches no script in the folder. |
 | PV3 | note | A file with a recorded hash is not in the folder, so it was not checked. |
