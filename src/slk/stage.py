@@ -21,7 +21,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from slk import checks, handin, provenance, scaffold
+from slk import checks, handin, provenance, replay, scaffold
 from slk.findings import ERROR, NOTE, Finding, UsageError
 from slk.manifest import NAME, Manifest, load
 
@@ -276,7 +276,9 @@ def run_checks(folder: Path, m: Manifest, repo: Path | None = None,
     fs += checks.check_named(added or {}, m, used)
     fs += checks.check_lock(folder, m, w.files)
     fs += provenance.check_provenance(folder, m, repo=repo, files=w.files, added=added)
-    fs += handin.check_handin([p.relative_to(folder).as_posix() for p in w.files] + list(added or {}), m)
+    upload = {p.relative_to(folder).as_posix(): p for p in w.files} | dict(added or {})
+    fs += handin.check_handin(list(upload), m)
+    fs += replay.check_replay(upload)
     fs.append(checks.seal_reminder(m))
     fs += checks.seal_setup(m, used)
     fs += checks.scan_setup(m)
