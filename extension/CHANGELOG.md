@@ -6,9 +6,10 @@ With slk 0.4.0, whose new findings (TY2, SZ4, DC0, DC1, FL1, RP0-RP3, HF1-HF6, H
 like any other: the extension takes each finding's rule and level from `slk` and does not reimplement any check. No
 change to the extension's behaviour. Run "Check drafts" on `handin-drafts.md` to see the hand-in fields' limits.
 
-Development tooling only (nothing in the packaged extension changes): mocha 12, and npm `overrides` pinning patched
-`minimatch` (11.0.23+) and `glob` (14.0.6+) under mocha and vsce, which clears the Dependabot alerts; `npm audit`
-reports none.
+Development tooling only (nothing in the packaged extension changes): npm `overrides` pin patched `minimatch`
+(11.0.23+), `glob` (14.0.6+), `diff` (8.0.3+) and `serialize-javascript` (7.1.6+) under mocha 11 and vsce, which
+clears the Dependabot alerts; `npm audit` reports none. mocha stays on 11: mocha 12 is ES-module only and needs
+Node 20.19, newer than the Node in VS Code 1.90, the oldest version the integration tests run on.
 
 ## 0.3.2 (2026-12-24)
 
