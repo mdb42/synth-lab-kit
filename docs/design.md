@@ -183,7 +183,7 @@ rules (evidence P1 and on). The kit follows them where it can check them locally
   sure the kit is that the platform would refuse: an error where the stated rule settles it (over 2 MiB, aiUse under
   20 characters, a role the platform does not name, `independent: true`, `DECLARATION.json` in the upload), a warning
   where the rule is stated but its exact reading is not (another kind of text, TY2; between 2,000,000 bytes and
-  2 MiB, SZ4; the intake's files check, FL1; `replay.yaml` keys and named files, RP2, RP3; the model-family guess,
+  2 MiB, SZ4; the intake's files check, FL1; `replay.yaml` keys, values and named files, RP2-RP4; the model-family guess,
   HF5), and a note where only the contributor can know (DC0: whether the choices were declared yet).
 - **"2 MB" is read both ways** (P1). Over the binary reading (2,097,152 bytes) a file is refused under either reading,
   so SZ1 stays an error and `stage` does not copy it; between the two readings SZ4 warns and `stage` copies. Choosing
@@ -203,9 +203,9 @@ rules (evidence P1 and on). The kit follows them where it can check them locally
 - **`replay.yaml` read by a small reader, not a YAML library** (P5). The kit stays standard-library only. The reader
   takes block-style top-level keys with `- item` lists, inline lists and `|` or `>` blocks; it reports only what is
   certainly not well formed (a tab in the indentation, a key twice, a top-level line that is not `key: value`), and a
-  form it does not read (flow or tagged) is a note, never an error. Which keys are required and the form of each value
-  are not published, so the kit checks the key names, a `run` (the replay runs only that command), and that the
-  scripts, requirements files and outputs it names are in the hand-in. `plants` and `python` are not checked.
+  form it does not read (flow or tagged) is a note, never an error. The keys and the form of each value follow the
+  format the ledger owner published (P9); the kit checks the forms it can see (a Python version, one run line, one
+  `.json` output, pinned requirements, the timeout's range) and the files named, never the outputs' contents.
 - **Hand-in fields in `check --drafts`** (P6). The drafts file keeps its shape; `aiModels:` is read as JSON that may run
   over lines, and optional `submissionId:` and `## changed` are read when present. Lengths are counted on the
   section's text without its surrounding blank lines. Independence: the platform decides model families; HF5 guesses

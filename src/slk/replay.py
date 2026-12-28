@@ -1,22 +1,34 @@
-"""replay.yaml: a light check of the replay manifest, when a hand-in has one.
+"""replay.yaml: a check of the replay manifest, when a hand-in has one.
 
-The platform replays a hand-in with code automatically when it carries a replay.yaml, naming six keys: python,
-requirements, tests, run, outputs, plants. Its intake checks that a replay.yaml, when there is one, is well formed.
-Beyond the key names, the schema is not published (which keys are required, the form of each value, what plants
-holds), so this check asks only what those words and YAML itself settle, and reads paths as relative to the
-upload's folder, which is also an assumption. It does not run anything: a replay runs in the platform's sandbox
-(network blocked, empty environment, read-only inputs without the contributor's outputs).
+The platform replays a hand-in with code when it carries a replay.yaml at the top of the hand-in folder. The ledger
+owner published its format in December 2026 (docs/evidence.md, P9):
 
-The kit has no YAML library (standard library only), so it reads the block-style top level that a replay manifest
-is likely to use: `key: value` lines, with indented `- item` lists, inline `[a, b]` lists and `|` or `>` blocks.
+    python: "3.12"                  3.9 to 3.13
+    requirements: requirements.txt  every package pinned as name==version
+    run: python run.py              the one command (one line) that makes the whole run and writes the outputs
+    inputs:                         the input files it reads (paths inside the folder, never the outputs file)
+      - data/input.csv
+    outputs: outputs/results.json   a .json file holding each value the step's checks read as a decimal string
+    gpu: false                      optional
+    timeout_seconds: 600            optional, 30 s to 4 h, default 600
+
+The replay runs only that command in a sandbox with no network, read-only inputs and none of the contributor's
+outputs; it plants its own errors in the inputs and compares the outputs with the step's declared checks on the
+server. The kit runs nothing. It checks the form of each value and that the files named are in the hand-in.
+
+The kit has no YAML library (standard library only), so it reads the block-style top level a replay manifest uses:
+`key: value` lines, with indented `- item` lists, inline `[a, b]` lists and `|` or `>` blocks.
 
 Rules:
   RP1 error    not well formed: a tab in the indentation, a key given twice, or a top-level line that is not
                `key: value`
-  RP2 warning  a top-level key that is none of the six; no `run` (a replay runs only the declared run command); a
-               replay.yml beside no replay.yaml
-  RP3 warning  a file that run, tests, requirements or outputs names is not in the hand-in
-  RP0 note     what was read, which of the six keys were not given, and what the kit does not check
+  RP2 warning  a top-level key that is none of the published ones; one of python, requirements, run, outputs not
+               given; a replay.yml beside no replay.yaml; a replay.yaml that is not at the top of the hand-in
+  RP3 warning  a file that run, requirements, inputs or outputs names is not in the hand-in
+  RP4 warning  a value not in the published form: python outside 3.9-3.13, run not one line, outputs not one .json
+               file, an input that is the outputs file, gpu not true or false, timeout_seconds not a whole number
+               from 30 to 14400, a requirements line not pinned as name==version
+  RP0 note     what was read, and what the kit does not check (the outputs' contents, the replay itself)
 """
 
 from __future__ import annotations
@@ -28,10 +40,15 @@ from pathlib import Path
 from slk.findings import ERROR, NOTE, WARNING, Finding
 
 NAME = "replay.yaml"
-KEYS = ("python", "requirements", "tests", "run", "outputs", "plants")
+REQUIRED = ("python", "requirements", "run", "outputs")
+KEYS = REQUIRED + ("inputs", "gpu", "timeout_seconds")
+PYTHON = ((3, 9), (3, 13))
+TIMEOUT = (30, 4 * 3600)
 _KEY = re.compile(r"""^(?:"([^"]+)"|'([^']+)'|([A-Za-z_][\w.-]*))\s*:(?:[ \t]+(.*)|[ \t]*)$""")
 _SCRIPT = re.compile(r"\.(?:py|sh|ipynb|js|r|jl)$", re.IGNORECASE)
-_FILE = re.compile(r"\.(?:txt|lock|toml|in|yml|yaml|cfg)$", re.IGNORECASE)
+_FILE = re.compile(r"\.(?:txt|lock|toml|in|cfg)$", re.IGNORECASE)
+_PIN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9._,-]+\])?==[A-Za-z0-9][A-Za-z0-9.+!_-]*"
+                  r"(?:\s*;.*)?(?:\s+--hash=\S+)*$")
 
 
 def _strip(v: str) -> str:
@@ -44,18 +61,18 @@ def _strip(v: str) -> str:
     return re.split(r"\s+#", v, maxsplit=1)[0].strip()
 
 
-def _items(raw: str, block: list[str]) -> list[str]:
-    """The values of a key: an inline list, a scalar, an indented list, or a | or > block (its lines)."""
+def _items(raw: str, block: list[str]) -> tuple[list[str], str]:
+    """The values of a key and their form: an inline list, a scalar, an indented list, or a | or > block."""
     raw = (raw or "").strip()
     if raw and raw[0] not in "[|>":
         raw = _strip(raw)
     if raw.startswith("["):
         inner = re.split(r"\]\s*(?:#.*)?$", raw[1:], maxsplit=1)[0]
-        return [x for x in (_strip(p) for p in inner.split(",")) if x]
+        return [x for x in (_strip(p) for p in inner.split(",")) if x], "list"
     if raw and raw[0] in "|>":
-        return [ln.strip() for ln in block if ln.strip() and not ln.strip().startswith("#")]
+        return [ln.strip() for ln in block if ln.strip() and not ln.strip().startswith("#")], "block"
     if raw:
-        return [raw]
+        return [raw], "scalar"
     out = []
     for ln in block:
         s = ln.strip()
@@ -64,19 +81,19 @@ def _items(raw: str, block: list[str]) -> list[str]:
         elif s == "-":
             continue
         elif s and not s.startswith("#"):
-            out.append(_strip(s))  # a mapping or a continued scalar: kept as text, only scripts are looked for
-    return [x for x in out if x]
+            out.append(_strip(s))  # a mapping or a continued scalar: kept as text
+    return [x for x in out if x], "list" if out else "empty"
 
 
-def parse(text: str) -> tuple[dict[str, tuple[int, list[str]]], list[Finding], bool]:
-    """Top-level keys -> (line, values); findings (RP1); and whether the top level could be read at all."""
-    keys: dict[str, tuple[int, list[str]]] = {}
+def parse(text: str) -> tuple[dict[str, tuple[int, list[str], str]], list[Finding], bool]:
+    """Top-level keys -> (line, values, form); findings (RP1); and whether the top level could be read at all."""
+    keys: dict[str, tuple[int, list[str], str]] = {}
     out: list[Finding] = []
     cur, raw, block, line_no = None, "", [], 0
 
     def close():
         if cur is not None:
-            keys[cur] = (line_no, _items(raw, block))
+            keys[cur] = (line_no, *_items(raw, block))
 
     for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
@@ -117,6 +134,10 @@ def check_replay(files: dict[str, Path]) -> list[Finding]:
     names = {_norm(k).lower(): k for k in files}
     key = names.get(NAME)
     if key is None:
+        deeper = [k for n, k in names.items() if n.endswith("/" + NAME)]
+        if deeper:
+            return [Finding(WARNING, "RP2", "replay.yaml goes at the top of the hand-in folder; this one is not "
+                                            "read there", deeper[0])]
         other = names.get("replay.yml")
         if other is not None:
             return [Finding(WARNING, "RP2", "the platform names its replay manifest replay.yaml; a replay.yml may "
@@ -132,36 +153,90 @@ def check_replay(files: dict[str, Path]) -> list[Finding]:
                                            "or tagged); not checked further", key)]
     if not keys and not out:
         return [Finding(WARNING, "RP2", "replay.yaml holds no keys", key)]
-    for k, (n, _) in keys.items():
+    for k, (n, _, _) in keys.items():
         if k not in KEYS:
-            out.append(Finding(WARNING, "RP2", f"{k!r} is none of the keys the platform names "
-                                               f"({', '.join(KEYS)}); check the spelling", key, n))
-    if "run" not in keys:
-        out.append(Finding(WARNING, "RP2", "no `run`: a replay runs only the declared run command", key))
-    for k in ("run", "tests", "requirements", "outputs"):
+            out.append(Finding(WARNING, "RP2", f"{k!r} is none of the published keys ({', '.join(KEYS)}); check "
+                                               "the spelling", key, n))
+    for k in REQUIRED:
+        if k not in keys:
+            why = " (a replay runs only the declared run command)" if k == "run" else ""
+            out.append(Finding(WARNING, "RP2", f"no `{k}`{why}", key))
+    out += _forms(keys, key, files, names)
+    for k in ("run", "requirements", "inputs", "outputs"):
         if k not in keys:
             continue
-        n, values = keys[k]
+        n, values, _ = keys[k]
         for path in _named_files(k, values):
             if not _present(path, names):
-                why = (" (the replay collects it, and the intake's files check wants outputs present)"
-                       if k == "outputs" else "")
+                why = (" (the intake's files check wants outputs present)" if k == "outputs" else
+                       " (the replay reads inputs from the hand-in)" if k == "inputs" else "")
                 out.append(Finding(WARNING, "RP3", f"{k} names {path}, which is not in the hand-in{why}", key, n))
-    absent = [k for k in KEYS if k not in keys]
-    out.append(Finding(NOTE, "RP0", f"replay.yaml read: {', '.join(k for k in keys if k in KEYS) or 'no known keys'}"
-                                    + (f"; not given: {', '.join(absent)}" if absent else "")
-                                    + ". The platform publishes the key names only; the kit checks those, the "
-                                      "files they name and YAML's own form, not the values, and does not replay",
-                       key))
+    given = [k for k in KEYS if k in keys]
+    out.append(Finding(NOTE, "RP0", f"replay.yaml read: {', '.join(given) or 'no published keys'}. The kit checks "
+                                    "the form of the values and the files they name; it does not check that the "
+                                    "outputs hold the step's values as decimal strings, and does not replay", key))
+    return out
+
+
+def _forms(keys, key: str, files: dict[str, Path], names: dict[str, str]) -> list[Finding]:
+    """RP4: each value against the published form."""
+    out = []
+
+    def warn(k, msg):
+        out.append(Finding(WARNING, "RP4", msg, key, keys[k][0]))
+
+    if "python" in keys:
+        vals = keys["python"][1]
+        m = re.fullmatch(r"(\d+)\.(\d+)", vals[0]) if len(vals) == 1 else None
+        if not m or not PYTHON[0] <= (int(m[1]), int(m[2])) <= PYTHON[1]:
+            warn("python", f"python {', '.join(vals) or '(empty)'}: the platform takes one version from 3.9 to "
+                           "3.13, written as \"3.12\"")
+    if "run" in keys:
+        vals, form = keys["run"][1], keys["run"][2]
+        if len(vals) != 1 or form == "list":
+            warn("run", "run is one command on one line (it makes the whole run and writes the outputs)")
+    if "outputs" in keys:
+        vals = keys["outputs"][1]
+        if len(vals) != 1 or not vals[0].lower().endswith(".json") or any(c in vals[0] for c in "*?["):
+            warn("outputs", "outputs is one .json file holding each value the step's checks read, as a decimal "
+                            "string")
+        elif "inputs" in keys and _norm(vals[0]).lower() in {_norm(v).lower() for v in keys["inputs"][1]}:
+            warn("inputs", f"inputs names the outputs file {vals[0]}; the replay runs without the contributor's "
+                           "outputs")
+    if "gpu" in keys:
+        vals = keys["gpu"][1]
+        if len(vals) != 1 or vals[0].lower() not in ("true", "false"):
+            warn("gpu", "gpu is true or false")
+    if "timeout_seconds" in keys:
+        vals = keys["timeout_seconds"][1]
+        if len(vals) != 1 or not vals[0].isdigit() or not TIMEOUT[0] <= int(vals[0]) <= TIMEOUT[1]:
+            warn("timeout_seconds", f"timeout_seconds is a whole number from {TIMEOUT[0]} to {TIMEOUT[1]} "
+                                    "(30 s to 4 h; 600 when not given)")
+    if "requirements" in keys:
+        n = keys["requirements"][0]
+        for path in _named_files("requirements", keys["requirements"][1]):
+            local = names.get(_norm(path).lower())
+            if local is None:
+                continue
+            try:
+                lines = files[local].read_bytes().decode("utf-8-sig").splitlines()
+            except (OSError, UnicodeDecodeError):
+                continue
+            reqs = [re.split(r"\s+#", ln, maxsplit=1)[0].strip() for ln in lines]
+            loose = [r for r in reqs if r and not r.startswith(("#", "-")) and not _PIN.match(r)]
+            if loose:
+                shown = ", ".join(loose[:3]) + (f" and {len(loose) - 3} more" if len(loose) > 3 else "")
+                out.append(Finding(WARNING, "RP4", f"{path}: every package is pinned as name==version; not pinned: "
+                                                   f"{shown}", key, n))
     return out
 
 
 def _named_files(key: str, values: list[str]) -> list[str]:
-    """The paths a key's values name, as far as they can be told from a command or a package name: scripts in run
-    and tests; files (not package pins) in requirements; every value without spaces in outputs."""
+    """The paths a key's values name, as far as they can be told from a command or a package name: scripts in run;
+    files (not package pins) in requirements; every value without spaces in inputs and outputs."""
     found = []
     for v in values:
-        if key == "outputs":
+        if key in ("outputs", "inputs"):
             if v and " " not in v:
                 found.append(v)
             continue
@@ -169,7 +244,7 @@ def _named_files(key: str, values: list[str]) -> list[str]:
             tok = tok.strip("\"'()")
             if not tok or tok.startswith(("-", "/", "$", "~")) or ":" in tok or "://" in tok or ".." in tok.split("/"):
                 continue
-            if key in ("run", "tests") and _SCRIPT.search(tok):
+            if key == "run" and _SCRIPT.search(tok):
                 found.append(tok)
             elif key == "requirements" and _FILE.search(tok) and not re.search(r"[=<>!~]", tok):
                 found.append(tok)

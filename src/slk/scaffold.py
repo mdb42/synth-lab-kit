@@ -89,7 +89,8 @@ README = """\
 
     python <script>.py
 
-<Run time, and the environment it needs.> A replay.yaml (python, requirements, tests, run, outputs, plants) lets the
+<Run time, and the environment it needs.> A replay.yaml at the top of the hand-in (python 3.9-3.13,
+requirements pinned as name==version, run as one line, inputs, outputs as one .json file of decimal strings) lets the
 platform replay the run in its sandbox: no network, an empty environment, the inputs read-only and without these
 outputs.
 
