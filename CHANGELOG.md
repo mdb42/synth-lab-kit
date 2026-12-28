@@ -37,6 +37,12 @@ other folder that holds one exits 1 (DC1).
   before the first upload of any results file and names `replay.yaml` and its sandbox.
 - The example step's drafts list aiModels in the platform's shape.
 - `check --drafts` given a folder says it wants the text's file (exit 2), not a read error.
+- `replay.yaml` follows the format the ledger owner published: the keys are `python`, `requirements`, `run`,
+  `inputs`, `outputs`, `gpu` and `timeout_seconds` (`tests` and `plants`, from an earlier tool description the
+  platform has corrected, are now unknown keys, RP2). RP2 also warns when one of `python`, `requirements`, `run`,
+  `outputs` is missing or the file is below the top of the hand-in; RP3 checks `inputs`; RP4 (new, warning) checks
+  each value's form: Python 3.9-3.13, one run line, one `.json` output that is not also an input, `gpu` true or
+  false, `timeout_seconds` 30-14400, and every requirements line pinned as `name==version`.
 - Docs: usage.md has a section on the platform's rules and what the kit cannot know (the `replay.yaml` schema beyond
   its keys, the intake's criteria, the extensions behind the named kinds, which megabyte); the hand-in from scratch
   declares before the first upload; how-to-help.md has the lease, independence, upload and hand-in facts;
