@@ -307,3 +307,84 @@ class VerifyCli(TmpCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Seeded(TmpCase):
+    """A revision: the platform copies the revised contribution's files in, so the answer lists them too."""
+
+    OLD = b"print('old run')\n"
+    cli = VerifyCli.cli
+
+    def setup(self, toml=None):
+        d = self.root / "rev"
+        self.write("run.py", RUN, d)
+        if toml is not None:
+            self.write("slk.toml", toml, d)
+        self.write("SHA256SUMS", sums([("old_run.py", sha(self.OLD)), ("run.py", sha(b"first run"))]))
+        answer = {
+            "uploaded": [{"filename": "run.py", "sha256": sha(RUN), "commit": "c2", "change": "updated"}],
+            "manifest": {"files": [
+                {"path": "contributions/l/STEP/9-x/old_run.py", "sha256": sha(self.OLD), "commit": "c1"},
+                {"path": "contributions/l/STEP/9-x/run.py", "sha256": sha(RUN), "commit": "c2"}]}}
+        return d, self.write("answer.json", answer)
+
+    def test_seeded_file_with_the_same_hash_is_a_note(self):
+        d, a = self.setup()
+        v = verify.verify(a.read_text(), d, Manifest(), answer_path=a,
+                          seeded=[("SHA256SUMS", (self.root / "SHA256SUMS").read_text())])
+        rules = sorted((f.level, f.rule) for f in v.findings if f.rule not in ("VF0", "VF9"))
+        self.assertEqual(rules, [("note", "VF17")])
+        self.assertEqual({r.path: r.status for r in v.rows}, {"old_run.py": "seeded", "run.py": "ok"})
+        self.assertTrue(v.complete)
+        self.assertIn("1 carried over", next(f.message for f in v.findings if f.rule == "VF0"))
+
+    def test_seeded_file_with_another_hash_is_still_an_error(self):
+        d, a = self.setup()
+        other = sums([("old_run.py", sha(b"something else"))])
+        v = verify.verify(a.read_text(), d, Manifest(), answer_path=a, seeded=[("OLD", other)])
+        vf2 = [f for f in v.findings if f.rule == "VF2"]
+        self.assertEqual(len(vf2), 1)
+        self.assertIn("another hash", vf2[0].message)
+        self.assertFalse(v.complete)
+        self.assertNotIn("VF18", {f.rule for f in v.findings})  # the list was given; no hint needed
+
+    def test_hint_when_missing_files_predate_the_upload(self):
+        d, a = self.setup()
+        v = verify.verify(a.read_text(), d, Manifest(), answer_path=a)
+        rules = {f.rule for f in v.findings}
+        self.assertIn("VF2", rules)
+        hint = next(f for f in v.findings if f.rule == "VF18")
+        self.assertIn("--seeded", hint.message)
+
+    def test_no_hint_from_a_file_sent_again_unchanged(self):
+        """A file uploaded unchanged keeps its first commit, which is not this upload's."""
+        d = self.root / "rev"
+        self.write("run.py", RUN, d)
+        answer = {"uploaded": [{"filename": "run.py", "sha256": sha(RUN), "commit": "c1", "change": "unchanged"}],
+                  "manifest": {"files": [{"path": "old_run.py", "sha256": sha(self.OLD), "commit": "c1"},
+                                         {"path": "run.py", "sha256": sha(RUN), "commit": "c1"}]}}
+        a = self.write("answer.json", answer)
+        v = verify.verify(a.read_text(), d, Manifest(), answer_path=a)
+        self.assertNotIn("VF18", {f.rule for f in v.findings})
+
+    def test_cli_seeded_option_and_slk_toml(self):
+        d, a = self.setup()
+        code, text = self.cli("verify", str(a), str(d))
+        self.assertEqual(code, 1, text)
+        code, text = self.cli("verify", str(a), str(d), "--seeded", str(self.root / "SHA256SUMS"), "--json")
+        self.assertEqual(code, 0, text)
+        self.assertTrue(json.loads(text)["complete"])
+        d, a = self.setup('[verify]\nseeded = ["../SHA256SUMS"]\n')
+        code, text = self.cli("verify", str(a), str(d))
+        self.assertEqual(code, 0, text)
+        self.assertIn("VF17", text)
+
+    def test_cli_missing_seeded_list_is_a_usage_error(self):
+        d, a = self.setup()
+        code, text = self.cli("verify", str(a), str(d), "--seeded", str(self.root / "nope"), "--json")
+        self.assertEqual(code, 2)
+        self.assertIn("seeded list", json.loads(text)["error"])
+        d, a = self.setup('[verify]\nseeded = ["missing-SUMS"]\n')
+        code, text = self.cli("verify", str(a), str(d), "--json")
+        self.assertEqual(code, 2)
+        self.assertIn("[verify] seeded", json.loads(text)["error"])

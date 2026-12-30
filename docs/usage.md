@@ -154,6 +154,16 @@ five files lists six. Save the answer as it came, outside the step folder, and t
   strings. If you upload it on purpose (as the step's record of its provenance keys and exclusions), `verify` notes it
   (VF10) and counts it as matching; if it holds a sealed `[seal]` table or `[scan]` strings, it warns (VF11). Any other
   file of the step folder that `stage` leaves out but the upload holds is a warning (VF16).
+- **A revision** starts from the files of the contribution it revises: the platform copies them onto the new branch,
+  so the answer lists them beside the files just uploaded, and with no local copy each would be an error (VF2). Name
+  that contribution's checksum list (its `SHA256SUMS`) or saved upload answer with `--seeded LIST` (more than once if
+  needed) or `[verify] seeded` (paths relative to `slk.toml`): a file the list holds with the same path and hash is a
+  note (VF17) and counts toward a complete upload; with another hash it stays an error. Without a list, when the
+  files not found locally were committed before this upload (the answer gives each file's commit), a note says so and
+  suggests `--seeded` (VF18).
+
+      slk verify upload-answer.json revision-1 --seeded SHA256SUMS
+
 - **An incomplete upload is an error** (VF6). A local file that would be handed in (in a step folder, what `stage`
   would upload; in any other folder, every file) but is not in the upload makes `verify` exit 1. Upload it too, or
   leave it out of the hand-in (`[stage] exclude`) and stage again.
@@ -244,6 +254,7 @@ with exit 2. `slk init` writes them all, commented. Every key, with its type and
 | `[verify]` | `renamed` | table of strings | none | `{ "uploaded name" = "local name" }`, compared by hash. |
 | | `absent` | list of names or globs | none | Uploaded files with no local copy on purpose; not compared. |
 | | `server_written` | list of names or globs | none | More files the platform writes itself (`DECLARATION.json` always is). |
+| | `seeded` | list of paths | none | A revision: the checksum lists (or saved upload answers) of the contribution it revises, relative to `slk.toml`; a listed file with no local copy and the same path and hash there is carried over (VF17). |
 | `[credit]` | `line` | string | none | The credit sentence, with an optional `{subject}`. |
 | | `subject` | string | `"physics"` | What `{subject}` becomes. |
 | | `names` | list of strings | none | Your name and handle: they may appear only in the credit sentence (CR3). |
@@ -359,6 +370,8 @@ declaration, the hand-in and the leases). What the kit checks, and what it canno
 | VF14 | warning | An entry of the answer's file list names no file (no `path`, `name` or `file`): not compared. |
 | VF15 | warning | A local file or folder could not be read, so the local list may be incomplete. |
 | VF16 | warning | The upload holds a file of the step folder that `stage` leaves out (other than `slk.toml`: VF10, VF11). (Part of VF6 before 0.3.2.) |
+| VF17 | note | A revision: a listed file with no local copy that a seeded list (`--seeded`, `[verify] seeded`) holds with the same path and hash. (0.4.0) |
+| VF18 | note | Listed files with no local copy were committed before this upload: they may be the revised contribution's files; name its list with `--seeded`. (0.4.0) |
 
 `verify` says the upload *matches* (and its JSON has `"complete": true`) only when at least one file was compared by
 hash, every other listed file was compared or is exempt (written by the platform, or `[verify] absent`), no local
