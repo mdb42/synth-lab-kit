@@ -63,6 +63,10 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("folder", nargs="?", type=Path, help="the step folder or staged folder (default: the answer's "
                                                         "folder; the current folder for '-')")
     v.add_argument("--manifest", type=Path, help="slk.toml to use for [verify] (default: the folder's own)")
+    v.add_argument("--seeded", action="append", default=[], metavar="LIST",
+                   help="for a revision: the checksum list (or saved upload answer) of the contribution it revises; a "
+                        "listed file with no local copy and the same path and hash there is carried over, not missing "
+                        "(may be given more than once; adds to [verify] seeded)")
     v.add_argument("--write", nargs="?", const="", metavar="FILE",
                    help="also write the list as a normalized SHA256SUMS (default: SHA256SUMS beside the answer); "
                         "it takes the next word as FILE, so write --write=FILE or put it last")
@@ -314,8 +318,16 @@ def _verify(a) -> int:
     if not folder.is_dir():
         raise UsageError(f"slk verify: {folder} is not a folder")
     m, used = _manifest(a, folder)
+    seeded = []
+    base = m.path.parent if m.path is not None else folder
+    for given, path in ([(s, base / s) for s in m.verify_seeded] + [(s, Path(s)) for s in a.seeded]):
+        if given == "-" or not path.is_file():
+            raise UsageError(f"slk verify: seeded list {given} is not a file" + (
+                f" (read from [verify] seeded in {_show(m.path)}, relative to its folder)"
+                if given in m.verify_seeded and m.path is not None else ""))
+        seeded.append((_show(path), _read(str(path), "verify")))
     v = verify.verify(text, folder, m, source=None if answer_path is None else _source(answer_path, folder),
-                      answer_path=answer_path)
+                      answer_path=answer_path, seeded=seeded)
     fs = v.findings + [used]
     written = None
     if a.write is not None:

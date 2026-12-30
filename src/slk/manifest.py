@@ -35,6 +35,9 @@
     renamed = { "dev/run.qasm.txt" = "dev/run.qasm" }   # uploaded name = local name (compared by hash)
     absent = ["out.redacted.json"]   # uploaded files with no local copy, on purpose (not compared)
     server_written = []              # more files the platform writes itself (DECLARATION.json always is)
+    seeded = ["../SHA256SUMS"]       # a revision: the checksum lists (or upload answers) of the contribution it
+                                     # revises, relative to this file; the platform copies those files in, so one
+                                     # with the same path and hash needs no local copy
 """
 
 from __future__ import annotations
@@ -72,6 +75,7 @@ class Manifest:
     verify_renamed: dict[str, str] = field(default_factory=dict)
     verify_absent: list[str] = field(default_factory=list)
     verify_server: list[str] = field(default_factory=list)
+    verify_seeded: list[str] = field(default_factory=list)  # as written, relative to the manifest's folder
     path: Path | None = None
 
 
@@ -167,4 +171,5 @@ def load_file(p: Path) -> Manifest:
     m.verify_renamed = {str(k): v for k, v in renamed.items()}
     m.verify_absent = _strings(vf, "absent", "verify", p)
     m.verify_server = _strings(vf, "server_written", "verify", p)
+    m.verify_seeded = _strings(vf, "seeded", "verify", p)
     return m

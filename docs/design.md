@@ -47,7 +47,10 @@ hand-in with fewer reads, fewer manual checks, and no seal or privacy leak that 
   (VF5); so is, without configuration, `X.txt` when the local `X` has the same hash, since the platform refuses some
   types and a byte-identical `.txt` copy goes up instead (R23). Files listed in `[verify] absent` (a redacted copy
   made only in the staged folder, say) are notes, not compared (VF5). Local files that would be handed in but are
-  not in the upload are errors (VF6; warnings before 0.3.2). Checksum lists (`SHA256SUMS`, `*-SHA256SUMS`) and the answer itself are never
+  not in the upload are errors (VF6; warnings before 0.3.2). A revision's answer also lists the revised
+  contribution's files, which the platform copies in: with that contribution's list (`--seeded`, `[verify] seeded`)
+  one with the same path and hash is a note (VF17), and without it a note says when the missing files predate the
+  upload (VF18, from each file's commit). Checksum lists (`SHA256SUMS`, `*-SHA256SUMS`) and the answer itself are never
   counted as local files.
 - `--write [FILE]` writes the list as a normalized `SHA256SUMS` (sorted, prefix removed, LF, `<hash>  <path>`),
   default `SHA256SUMS` beside the answer, so `sha256sum -c` also works without the kit.

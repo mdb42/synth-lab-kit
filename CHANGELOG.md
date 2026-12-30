@@ -37,6 +37,13 @@ other folder that holds one exits 1 (DC1).
   before the first upload of any results file and names `replay.yaml` and its sandbox.
 - The example step's drafts list aiModels in the platform's shape.
 - `check --drafts` given a folder says it wants the text's file (exit 2), not a read error.
+- `verify` on a revision: the platform copies the revised contribution's files onto the new branch, so the answer
+  lists them beside the files just uploaded, and each was an error (VF2). `--seeded LIST` (or `[verify] seeded` in
+  `slk.toml`) names that contribution's checksum list or saved upload answer: a listed file with no local copy that
+  the list holds with the same path and hash is a note (VF17, new), and the upload can be complete; a different hash
+  stays an error. Without the list, VF18 (new, note) says when the files not found locally were committed before this
+  upload (the answer gives each file's commit; a file sent again unchanged keeps its first commit and is left out).
+  Found on a real revision, whose 23 seeded files were reported as errors.
 - `replay.yaml` follows the format the ledger owner published: the keys are `python`, `requirements`, `run`,
   `inputs`, `outputs`, `gpu` and `timeout_seconds` (`tests` and `plants`, from an earlier tool description the
   platform has corrected, are now unknown keys, RP2). RP2 also warns when one of `python`, `requirements`, `run`,

@@ -32,6 +32,15 @@ Rules:
   VF13 warning a listed file has no hash (or one that is not a SHA-256), so it was not compared
   VF14 warning an entry of the answer's file list names no file, so it was not compared
   VF15 warning a local file or folder could not be read, so the local list may be incomplete
+  VF17 note    a revision: a listed file with no local copy that a seeded list (--seeded, [verify] seeded) holds
+               with the same path and hash, the platform's copy of the revised contribution's file
+  VF18 note    listed files with no local copy were committed before this upload (the answer gives each file's
+               commit): if this contribution revises another, name its checksum list with --seeded
+
+A revision starts from the files of the contribution it revises: the platform copies them onto the new branch, so the
+answer lists them beside the files just uploaded. Give that contribution's checksum list (or saved upload answer) with
+--seeded or [verify] seeded; a listed file with no local copy then counts as carried over (VF17) when that list has it
+with the same path and hash, and stays an error (VF2) when the hash differs or the list does not have it.
 
 The result is complete (the JSON field `complete`) only when every listed file was compared by hash and no local file
 is missing from the upload; the text says "matches" only then.
@@ -61,6 +70,7 @@ _PATH_KEYS = ("path", "name", "file", "filename")
 class Listed:
     path: str
     sha256: str | None = None
+    commit: str | None = None  # the commit the platform stored it in, when the answer says
 
 
 @dataclass
@@ -70,6 +80,7 @@ class Answer:
     rejected: list[tuple[str, str]] = field(default_factory=list)  # (path, reason)
     rejected_count: int = 0  # a count given without names
     uploaded: int | None = None
+    uploaded_commits: set[str] = field(default_factory=set)  # the commits this upload made (unchanged files left out)
     bad_lines: list[tuple[int, str]] = field(default_factory=list)
     unreadable: list[int] = field(default_factory=list)  # positions of list entries naming no file
     prefix: str = ""
@@ -78,7 +89,7 @@ class Answer:
 @dataclass
 class Row:
     path: str  # as listed, prefix removed
-    status: str  # ok, mismatch, missing, server, renamed, absent, unhashed, rejected, unlisted, extra
+    status: str  # ok, mismatch, missing, server, renamed, absent, unhashed, rejected, unlisted, extra, seeded
     sha256: str | None = None  # the listed hash
     local: str | None = None  # the local file it was compared with (upload name, or the renamed file's name)
     local_sha256: str | None = None
@@ -160,7 +171,8 @@ def _entry(x) -> Listed | None:
         if p is None:
             return None
         h = next((x[k] for k in _HASH_KEYS if isinstance(x.get(k), str)), None)
-        return Listed(_norm_path(p), h.strip().lower() if h else None)
+        c = x.get("commit")
+        return Listed(_norm_path(p), h.strip().lower() if h else None, c.strip() if isinstance(c, str) else None)
     return None
 
 
@@ -226,6 +238,9 @@ def parse_answer(text: str) -> Answer:
     up = data.get("uploaded")
     if isinstance(up, list):
         a.uploaded = len(up)
+        # A file sent again unchanged keeps the commit it was first stored in, so it says nothing about this upload.
+        a.uploaded_commits = {x["commit"].strip() for x in up if isinstance(x, dict) and isinstance(x.get("commit"), str)
+                              and x.get("change") != "unchanged"}
     elif isinstance(up, int) and not isinstance(up, bool):
         a.uploaded = up
     return a
@@ -293,12 +308,28 @@ def _matches(name: str, patterns: list[str]) -> bool:
     return checks.glob_match(name, [_norm_path(g) for g in patterns], names=False)
 
 
+def seeded_hashes(lists: list[tuple[str, str]], local: dict[str, Path], folder: Path) -> list[tuple[str, dict]]:
+    """(label, {path: sha256}) for each seeded list (label, text): a checksum list or an upload answer, its folder
+    prefix removed as for the answer itself. Entries without a SHA-256, or with a path that leaves the folder, are
+    dropped: they cannot vouch for a file."""
+    out = []
+    for label, text in lists:
+        sa = parse_answer(text)
+        sa.files = [f for f in sa.files if not outside(f.path) and f.sha256 and _HEX64.match(f.sha256)]
+        sa.rejected = []
+        _strip_prefix(sa, local, folder)
+        out.append((label, {f.path: f.sha256 for f in sa.files if not outside(f.path)}))
+    return out
+
+
 def verify(text: str, folder: Path, m: Manifest, source: str = "the input",
-           answer_path: Path | None = None) -> Verified:
+           answer_path: Path | None = None, seeded: list[tuple[str, str]] | None = None) -> Verified:
+    """seeded: (label, text) of the checksum lists or upload answers of the contribution this one revises."""
     folder = Path(folder)
     a = parse_answer(text)
     unread: list[str] = []
     local, step = local_files(folder, m, answer_path, unread)
+    seeds = seeded_hashes(seeded or [], local, folder)
     out: list[Finding] = []
     rows: list[Row] = []
     for rel in unread:
@@ -347,6 +378,8 @@ def verify(text: str, folder: Path, m: Manifest, source: str = "the input",
     server = SERVER_WRITTEN + m.verify_server
     renamed = {_norm_path(k): _norm_path(v) for k, v in m.verify_renamed.items()}
     ok = 0
+    n_seeded = 0
+    earlier: dict[str, list[str]] = {}
     for f in sorted(a.files, key=lambda x: x.path):
         name = f.path
         if name in rejected:
@@ -430,8 +463,31 @@ def verify(text: str, folder: Path, m: Manifest, source: str = "the input",
                                                  f"{h[:12]}... (and `stage` would leave it out)", name))
                 rows.append(Row(name, "mismatch", f.sha256, name, h))
             continue
-        out.append(Finding(ERROR, "VF2", "in the upload but not in the local folder", name))
+        held = [(label, hs[name]) for label, hs in seeds if name in hs]
+        if f.sha256 and any(h == f.sha256 for _, h in held):
+            label = next(lb for lb, h in held if h == f.sha256)
+            out.append(Finding(NOTE, "VF17", f"carried over from the revised contribution: {label} has it with the "
+                                             "same hash (no local copy, not compared with one)", name))
+            rows.append(Row(name, "seeded", f.sha256))
+            n_seeded += 1
+            continue
+        if held:
+            out.append(Finding(ERROR, "VF2", f"in the upload but not in the local folder; {held[0][0]} has it with "
+                                             f"another hash ({held[0][1][:12]}..., the upload holds "
+                                             f"{(f.sha256 or 'no hash')[:12]}...)", name))
+        else:
+            out.append(Finding(ERROR, "VF2", "in the upload but not in the local folder", name))
+            if f.commit and a.uploaded_commits and f.commit not in a.uploaded_commits:
+                earlier.setdefault(f.commit, []).append(name)
         rows.append(Row(name, "missing", f.sha256))
+    if earlier:
+        n = sum(len(v) for v in earlier.values())
+        cs = ", ".join(c[:8] for c in sorted(earlier))
+        out.append(Finding(NOTE, "VF18", f"{n} of the files not found locally were committed before this upload "
+                                         f"(commit {cs}, not one of this upload's): if this contribution revises "
+                                         "another, they may be its files, which the platform copies in; name that "
+                                         "contribution's checksum list with --seeded (or [verify] seeded) and verify "
+                                         "again", source))
     for name in sorted(set(local) - covered):
         out.append(Finding(ERROR, "VF6", ("would be handed in but is not in the upload" if step
                                           else "in the local folder but not in the upload")
@@ -445,8 +501,9 @@ def verify(text: str, folder: Path, m: Manifest, source: str = "the input",
     what = "the upload's JSON answer" if a.kind == "json" else "a checksum list"
     where = "what `stage` would hand in from the step folder" if step else "the folder's files"
     up = f"; the answer reports {a.uploaded} uploaded" if a.uploaded is not None else ""
+    sd = f"; {n_seeded} carried over from the revised contribution (VF17)" if n_seeded else ""
     out.append(Finding(NOTE, "VF0", f"{ok} of {hashed} listed files match the local files ({what}, compared with "
-                                    f"{where}){up}", source))
+                                    f"{where}){sd}{up}", source))
     return Verified(out, rows, a, folder, step, complete)
 
 
